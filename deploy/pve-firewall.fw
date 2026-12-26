@@ -1,0 +1,88 @@
+# /etc/pve/firewall/<CTID>.fw   -- Proxmox per-guest firewall for the game LXC.
+#
+# Prerequisites (otherwise this file does nothing):
+#   * Datacenter firewall enabled (Datacenter > Firewall > Options > Firewall = Yes)
+#   * The CT's net0 has firewall=1:   pct set <CTID> -net0 <existing>,firewall=1
+#   * [OPTIONS] enable: 1 below
+# Rules are evaluated top to bottom; FIRST MATCH WINS. Order matters here:
+#   1. specific LAN allows  2. drop the rest of the LAN/private space
+#   3. broad internet allows (only reachable for non-private destinations).
+# Established/related replies are allowed automatically (conntrack).
+#
+# Edit the alias addresses before use.
+
+[OPTIONS]
+enable: 1
+policy_in: DROP
+policy_out: DROP
+log_level_in: nolog
+log_level_out: nolog
+# Stop the guest spoofing other MACs/IPs on the flat LAN.
+macfilter: 1
+# Set to the CT's static IP to restrict its source address (recommended).
+# ipfilter: 1  (needs an IPSET named ipfilter-net0 containing the CT IP)
+dhcp: 0
+ndp: 0
+radv: 0
+
+[ALIASES]
+# Admin Mac (the only host allowed to SSH in). CHANGE ME. Give it a DHCP reservation.
+admin_mac <ADMIN_MAC_IP>
+pihole1 <DNS1_IP>
+pihole2 <DNS2_IP>
+caddy <PROXY_IP>
+forgejo <GIT_IP>
+
+# Everything that must NOT be reachable from this guest except via explicit
+# allows above it: all LAN and other private/CGNAT/link-local space
+# (includes Tailscale 100.64/10, the NAS, HA, other LXCs, the Proxmox host).
+[IPSET private_nets]
+192.168.0.0/16
+10.0.0.0/8
+172.16.0.0/12
+100.64.0.0/10
+169.254.0.0/16
+
+[RULES]
+# ---- Inbound ----------------------------------------------------------
+# SSH only from the admin Mac. Nothing else is inbound: cloudflared dials out,
+# and the game port 8080 is bound to 127.0.0.1 anyway.
+IN SSH(ACCEPT) -source admin_mac
+
+# ---- Outbound: explicit LAN allows (must precede the LAN drop) ----------
+# DNS to the two Pi-holes only (resolves keys.example.com to Caddy, plus
+# Cloudflare tunnel hostnames, apt mirrors, git).
+OUT DNS(ACCEPT) -dest pihole1
+OUT DNS(ACCEPT) -dest pihole2
+# Key broker via Caddy (HTTPS only).
+OUT HTTPS(ACCEPT) -dest caddy
+# git pull over Forgejo's built-in SSH server (port 2222), deploy key only.
+OUT ACCEPT -dest forgejo -p tcp -dport 2222
+
+# ---- Outbound: block the rest of the LAN / private space -----------------
+OUT DROP -dest +private_nets -log nolog
+
+# ---- Outbound: internet (only non-private destinations reach here) ------
+# Cloudflare edge IPs vary, so we allow by port rather than by address:
+# cloudflared uses 7844 (QUIC/UDP, with TCP fallback) to the edge.
+OUT ACCEPT -p tcp -dport 7844
+OUT ACCEPT -p udp -dport 7844
+# 443: cloudflared API/updates, NodeSource/Cloudflare apt repos, Debian mirrors.
+OUT HTTPS(ACCEPT)
+# 80: Debian apt mirrors (deb.debian.org / security.debian.org).
+OUT HTTP(ACCEPT)
+# NTP (the CT normally uses the host clock; harmless to allow).
+OUT NTP(ACCEPT)
+
+# Notes / things not 100% verified:
+#  * Syntax used: `[ALIASES]`, `[IPSET name]`, macros as `SSH(ACCEPT)`,
+#    `-dest +ipsetname`, `-dport`. I believe all are correct for PVE 8/9
+#    but validate with: pve-firewall compile | less ; pve-firewall status
+#  * 192.168.0.0/16 in the ipset also covers the whole /24 LAN, which is
+#    intended. The ALIASES-in-rules usage (`-source admin_mac`) resolves
+#    guest-level aliases; datacenter aliases would need a `dc/` prefix.
+#  * IPv6: policy applies to v6 too, but the PRIVATE ipset above is v4 only.
+#    If the CT has no v6 address (static v4 only, ip6 unset) there is no
+#    exposure. Do not enable SLAAC on this CT without adding v6 LAN drops.
+#  * If this rule set blocks cloudflared, check `journalctl -u cloudflared`
+#    and `pve-firewall` logs; temporarily set log_level_out: info.

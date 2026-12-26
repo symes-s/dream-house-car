@@ -1,0 +1,16 @@
+# /etc/systemd/system/dreamhouse-forge.timer
+# Starts dreamhouse-forge.service at about 03:00 every night. The service itself refuses to do
+# anything if the last run was less than 40 hours ago, so in practice the forge makes a level
+# every SECOND night. After FORGE_UNTIL (default 2027-01-21) or FORGE_MAX levels it only logs "skipped".
+[Unit]
+Description=Nightly check for the Dream House Car level forge
+
+[Timer]
+OnCalendar=*-*-* 03:00:00
+RandomizedDelaySec=15m
+# Do not catch up on missed nights after downtime: a skipped night is fine.
+Persistent=false
+Unit=dreamhouse-forge.service
+
+[Install]
+WantedBy=timers.target

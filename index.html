@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <!-- iPad: "Share → Add to Home Screen" makes it a full-screen app -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Dream Car" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <title>Dream House Car</title>
+    <style>
+      html, body {
+        margin: 0; height: 100%; background: #fdf8ec; overflow: hidden;
+        touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+      }
+      #game { width: 100vw; height: 100vh; }
+      #three { position: fixed; inset: 0; display: none; }
+      #three.active { display: block; }
+      #three-hint {
+        position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+        font: 22px "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif;
+        background: #fffde8; border: 3px solid #333; border-radius: 14px; padding: 8px 18px;
+        white-space: nowrap; display: none; pointer-events: none; /* never swallow a thumb that starts a pan */
+      }
+      #three.active ~ #three-hint { display: block; }
+      #three-exit {
+        position: fixed; z-index: 6; min-height: 80px; top: 16px; right: 16px; font: 26px "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif;
+        background: #fffde8; border: 3px solid #333; border-radius: 14px; padding: 8px 18px; cursor: pointer;
+      }
+      #three-use {
+        position: fixed; z-index: 6; min-height: 80px; left: 50%; bottom: 96px; transform: translateX(-50%) scale(.9);
+        font: 26px "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif;
+        background: #fffde8; border: 3px solid #333; border-radius: 16px; padding: 10px 22px;
+        cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s;
+      }
+      #three-jump {
+        position: fixed; right: 28px; bottom: 40px; width: 96px; height: 96px; border-radius: 50%;
+        font-size: 44px; background: #fffde8; border: 3px solid #333; cursor: pointer;
+        touch-action: none; -webkit-user-select: none; user-select: none;
+      }
+      #three-jump { display: none; z-index: 6; }
+      #three-use.on { opacity: 1; pointer-events: auto; transform: translateX(-50%) scale(1); }
+      #three-pass {
+        position: fixed; left: 50%; bottom: 120px; transform: translateX(-50%);
+        display: none; gap: 10px; width: min(92vw, 460px); box-sizing: border-box;
+        padding: 16px 18px; background: #fffde8; border: 3px solid #333; border-radius: 18px;
+        font: 24px "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif; color: #333; z-index: 40;
+      }
+      #three-pass.on { display: grid; }
+      #three-pass input {
+        font: 26px "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif; padding: 10px 12px;
+        border: 3px solid #333; border-radius: 12px; background: #fff; color: #333; width: 100%; box-sizing: border-box;
+      }
+      #three-pass .row { display: flex; gap: 10px; }
+      #three-pass button {
+        font: 24px "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif; padding: 10px 18px;
+        border: 3px solid #333; border-radius: 12px; background: #ffe066; cursor: pointer; min-height: 60px;
+      }
+      #three-pass button#three-pass-cancel { background: #fff; }
+      #three-pass-msg { margin: 0; font-size: 20px; color: #b3261e; min-height: 1em; }
+      #top-nav { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; }
+      #top-nav a {
+        min-width: 80px; min-height: 80px; box-sizing: border-box; display: grid; place-items: center; padding: 0 22px;
+        text-decoration: none; color: #333; font: 26px "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif;
+        background: #fffdea; border: 3px solid #4a4560; border-radius: 22px 14px 24px 12px / 14px 24px 12px 22px; box-shadow: 3px 5px 0 rgba(50,35,90,.2);
+      }
+      #game-toast {
+        position: fixed; left: 50%; top: 96px; transform: translate(-50%, -12px); z-index: 30;
+        max-width: min(90vw, 720px); text-align: center; opacity: 0; pointer-events: none;
+        transition: opacity .25s, transform .25s;
+        font: 28px "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif; color: #333;
+        background: #fffde8; border: 3px solid #333; border-radius: 18px; padding: 12px 22px;
+      }
+      #game-toast.show { opacity: 1; transform: translate(-50%, 0); }
+      /* One navigation scheme per visit (decision 0017): body.nav-touch or body.nav-desktop, never a mix. */
+      body.nav-touch #three-hint .keys, body.nav-desktop #three-hint .touch { display: none; }
+      body.nav-desktop #three-touch, body.nav-desktop #three-jump { display: none; }
+      body.nav-touch #three-jump { display: block; min-width: 96px; }
+      body.nav-touch #three-use { left: auto; right: 160px; bottom: 40px; transform: scale(.9); min-width: 120px; min-height: 96px; }
+      body.nav-touch #three-use.on { transform: scale(1); }
+      body.nav-touch #three-hint { bottom: 200px; }
+      #three.paused ~ #three-hint { display: none; } /* sitting at a desk or playing a minigame */
+      #three.paused #three-touch, #three.paused #three-jump { display: none; }
+      #three-touch { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
+      #three-look { position: absolute; top: 0; right: 0; width: 50%; height: 100%; pointer-events: auto; touch-action: none; }
+      #three-look-hint {
+        position: absolute; right: 40px; top: 50%; transform: translateY(-50%); pointer-events: none;
+        font: 28px "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif; background: #fffde8cc;
+        border: 3px dashed #333; border-radius: 18px; padding: 14px 22px;
+      }
+      #three-stick-zone { position: absolute; left: 0; bottom: 0; width: 280px; height: 280px; pointer-events: auto; touch-action: none; }
+      #three-stick {
+        position: absolute; left: 40px; bottom: 40px; width: 180px; height: 180px; border-radius: 50%;
+        background: #fffde8aa; border: 4px solid #333; box-sizing: border-box;
+      }
+      #three-stick .a { position: absolute; font-size: 26px; color: #333; line-height: 1; }
+      #three-stick .up { top: 8px; left: 50%; transform: translateX(-50%); }
+      #three-stick .dn { bottom: 8px; left: 50%; transform: translateX(-50%); }
+      #three-stick .lf { left: 10px; top: 50%; transform: translateY(-50%); }
+      #three-stick .rt { right: 10px; top: 50%; transform: translateY(-50%); }
+      #three-stick-knob {
+        position: absolute; left: 50%; top: 50%; width: 90px; height: 90px; margin: -45px 0 0 -45px; border-radius: 50%;
+        background: #ffd34d; border: 4px solid #333;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="game"></div>
+    <nav id="top-nav"><a href="/avatar">🧒 Me</a><a href="/studio">🎨 Studio</a></nav>
+    <div id="three">
+      <button id="three-exit">🚪 Back outside</button>
+      <button id="three-use" aria-live="polite">✋ Use</button>
+      <button id="three-jump" aria-label="Jump">⬆️</button>
+      <form id="three-pass" autocomplete="off">
+        <label for="three-pass-input">🔒 What's the password?</label>
+        <input id="three-pass-input" type="text" inputmode="text" autocapitalize="none" autocomplete="off" placeholder="say the password…" />
+        <div class="row">
+          <button type="submit">Open</button>
+          <button type="button" id="three-pass-cancel">Never mind</button>
+        </div>
+        <p id="three-pass-msg"></p>
+      </form>
+    </div>
+    <div id="game-toast" role="status"></div>
+    <div id="three-hint">
+      <span class="keys">Click to look around · WASD to walk · E to use · Q to go back outside</span>
+      <span class="touch">Left thumb: walk · Right thumb: look around</span>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

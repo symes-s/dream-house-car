@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Dream Car" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <title>Me · Dream House Car</title>
+  </head>
+  <body>
+    <header class="top">
+      <h1>This is me!</h1>
+      <a href="/studio" class="nav">🎨 Studio</a>
+      <a href="/play" id="done" class="nav go">✅ Let's play!</a>
+    </header>
+    <main class="layout">
+      <section class="stage" aria-label="Your character">
+        <div id="three"></div>
+        <figure class="in-game">
+          <canvas id="flat" width="60" height="110" aria-hidden="true"></canvas>
+          <figcaption>In the game</figcaption>
+        </figure>
+        <p class="spin-hint">👆 Drag to spin</p>
+      </section>
+      <section class="panel">
+        <label class="name">
+          <span>My name</span>
+          <input id="name" maxlength="16" autocomplete="off" placeholder="First name or nickname" />
+        </label>
+        <nav id="tabs" class="tabs" role="tablist"></nav>
+        <div id="options" class="options"></div>
+      </section>
+    </main>
+    <script type="module" src="/src/avatar/page.ts"></script>
+  </body>
+</html>

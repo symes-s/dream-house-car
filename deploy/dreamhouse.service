@@ -1,0 +1,75 @@
+# /etc/systemd/system/dreamhouse.service
+# Dream House Car game server. Runs as the unprivileged `dreamhouse` user.
+# The app tree (/opt/dreamhouse/app) is owned by the `deploy` user and is
+# read-only to this service; the only writable path is /var/lib/dreamhouse.
+[Unit]
+Description=Dream House Car game server
+After=network-online.target
+Wants=network-online.target
+# Give up after 5 crashes in a minute (these belong in [Unit], not [Service]).
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=dreamhouse
+Group=dreamhouse
+WorkingDirectory=/opt/dreamhouse/app
+EnvironmentFile=/etc/dreamhouse/env
+# Node 26 runs TypeScript natively; no build step for the server.
+# If node lives elsewhere, check with: command -v node
+ExecStart=/usr/bin/node server/main.ts
+Restart=on-failure
+RestartSec=3
+
+# Resource limits
+MemoryMax=512M
+TasksMax=128
+LimitNOFILE=4096
+
+# --- Sandboxing -------------------------------------------------------
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+ProtectSystem=strict
+ReadWritePaths=/var/lib/dreamhouse
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+
+# Deliberately NOT set: MemoryDenyWriteExecute=yes
+# V8 (Node's JIT) maps memory that is both writable and executable. With
+# MDWE on, Node crashes at startup or when the JIT tiers up.
+
+# --- Unprivileged-LXC caveats ------------------------------------------
+# Most of the above works inside an unprivileged Debian 13 LXC, because the
+# container's root has capabilities inside its own user namespace. If the
+# unit fails with status=226/NAMESPACE (or "Failed to set up mount
+# namespacing"), drop options in this order, retrying each time:
+#   1. PrivateDevices=yes          (needs mknod/bind of /dev entries)
+#   2. ProtectKernelLogs=yes, ProtectClock=yes   (device-cgroup/devnode related)
+#   3. ProtectControlGroups=yes, ProtectKernelModules=yes
+#   4. PrivateTmp=yes
+# Check with: systemd-analyze security dreamhouse ; journalctl -u dreamhouse -b
+# ProtectProc=invisible / ProcSubset=pid are left off on purpose: they can
+# fail when /proc in the LXC is already partly masked by LXC.
+# If you see status=31/SYS (SIGSYS), a syscall fell outside @system-service:
+# find it with journalctl -k | grep -i seccomp (or temporarily use
+# SystemCallLog=~@system-service) rather than removing the filter wholesale.
+
+[Install]
+WantedBy=multi-user.target

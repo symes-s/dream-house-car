@@ -1,0 +1,12 @@
+# /etc/cloudflared/config.yml  (inside the game LXC)
+# Replace <TUNNEL-UUID> with the UUID printed by `cloudflared tunnel create dreamhouse`.
+tunnel: <TUNNEL-UUID>
+credentials-file: /etc/cloudflared/<TUNNEL-UUID>.json
+
+ingress:
+  # The tunnel points at the game process itself, never at Caddy, so a forged
+  # Host header can never reach the internal *.internal.example.com sites.
+  - hostname: game.example.com
+    service: http://127.0.0.1:8080
+  # Required catch-all; anything else gets a 404.
+  - service: http_status:404

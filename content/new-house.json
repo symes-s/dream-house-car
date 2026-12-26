@@ -1,0 +1,77 @@
+{
+  "rooms": [
+    {
+      "id": "kids-lounge",
+      "name": "Kids Lounge",
+      "size": "big",
+      "purpose": "A room to hang out in. Ask Doodle to add more rooms next to it.",
+      "things": [],
+      "trouble": "",
+      "next_to": [],
+      "her_words": "",
+      "build": {
+        "status": "ready",
+        "seconds": 0,
+        "ready": "2026-01-01T00:00:00.000Z"
+      }
+    },
+    {
+      "id": "doodle-make",
+      "name": "Doodle Make",
+      "size": "big",
+      "purpose": "A dressing room. Robot arms help you try things on.",
+      "things": [
+        "machine for tops",
+        "machine for bottoms",
+        "machine for hair"
+      ],
+      "trouble": "",
+      "next_to": [],
+      "her_words": "",
+      "build": {
+        "status": "ready",
+        "seconds": 0,
+        "ready": "2026-01-01T00:00:00.000Z"
+      }
+    },
+    {
+      "id": "blueprint-room",
+      "name": "Blueprint Room",
+      "size": "big",
+      "purpose": "Sit at the desk and draw the house: move rooms, change their size, add new ones.",
+      "things": [
+        "a drawing desk",
+        "a sheet of blueprint paper",
+        "a room box"
+      ],
+      "trouble": "",
+      "next_to": [],
+      "her_words": "",
+      "floor": 1,
+      "build": {
+        "status": "ready",
+        "seconds": 0,
+        "ready": "2026-01-01T00:00:00.000Z"
+      }
+    },
+    {
+      "id": "couch-mobile",
+      "name": "Couch Mobile",
+      "size": "big",
+      "purpose": "A garage where you pick a little four-wheeled couch and race it.",
+      "things": [
+        "couches with wheels",
+        "race tracks"
+      ],
+      "trouble": "",
+      "next_to": [],
+      "her_words": "",
+      "floor": 1,
+      "build": {
+        "status": "ready",
+        "seconds": 0,
+        "ready": "2026-01-01T00:00:00.000Z"
+      }
+    }
+  ]
+}

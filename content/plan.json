@@ -1,0 +1,14 @@
+{
+  "rooms": [
+    {
+      "id": "kids-lounge",
+      "name": "Kids Lounge",
+      "size": "big",
+      "purpose": "A starter room to hang out in. Ask Doodle to add more rooms, or replace this one.",
+      "things": [],
+      "trouble": "",
+      "next_to": [],
+      "build": { "status": "ready", "seconds": 0, "ready": "2026-01-01T00:00:00.000Z" }
+    }
+  ]
+}
