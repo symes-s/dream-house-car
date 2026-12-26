@@ -180,7 +180,7 @@ test('runForge: a failed night is recorded so the timer does not hammer the mode
 test('runForge reads her ideas and the saved level ideas into the prompt', async () => {
   const dir = tmp();
   fs.mkdirSync(path.join(dir, 'ideas'));
-  fs.writeFileSync(path.join(dir, 'ideas', '2026-12-20-1.md'), '---\ntype: Studio Session\n---\n> **She said:** the lava should be pink\nDoodle: ok\n> a hidden mushroom door\n');
+  fs.writeFileSync(path.join(dir, 'ideas', '2026-12-20-1.md'), '---\ntype: Studio Session\n---\n> **She said:** the lava should be pink\nDoodle: ok\n> **They said:** a hidden mushroom door\n');
   fs.writeFileSync(path.join(dir, 'level-ideas.json'), JSON.stringify([{ at: 'x', her_words: 'a level where it rains jelly' }]));
   let prompt = '';
   await runForge({ now: NOW, env: {}, content, examples: [], paths: dirPaths(dir), ask: async (_s, m) => { prompt = m[0].content; return { text: 'x', tokens: 1 }; } });

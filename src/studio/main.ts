@@ -106,7 +106,7 @@ function bubble(role: 'doodle' | 'kid', html: string, cls = '') {
 }
 
 function renderTurn(t: Turn, tags: string[] = []) {
-  const img = t.image ? `<img src="${t.image}" alt="her drawing" />` : t.hadImage ? `<span class="tag">🖍️ drawing</span>` : '';
+  const img = t.image ? `<img src="${t.image}" alt="your drawing" />` : t.hadImage ? `<span class="tag">🖍️ drawing</span>` : '';
   const tagHtml = tags.map((x) => `<span class="tag">${esc(x)}</span>`).join('');
   bubble(t.role === 'user' ? 'kid' : 'doodle', `${esc(t.text)}${img}${tagHtml ? `<div>${tagHtml}</div>` : ''}`);
 }

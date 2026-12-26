@@ -28,15 +28,15 @@ export const INSIDE_TOOLS: Tool[] = [
   {
     name: 'place_piece', description: 'Put a ready-made piece in the room.',
     schema: obj({
-      kind: s('Which piece', { enum: Object.keys(KINDS) }), name: s('Her name for it, or ""'), x: n('metres'), z: n('metres'), turn: TURN,
+      kind: s('Which piece', { enum: Object.keys(KINDS) }), name: s('Their name for it, or ""'), x: n('metres'), z: n('metres'), turn: TURN,
       scale: n(`One of ${SCALES.join(', ')}`), color: s('"#rrggbb", or "" for its usual colour'), does: DOES_WORDS, says: s('What it says (for "say"), or ""'),
     }),
   },
   {
     name: 'make_piece',
-    description: `Build something that is not in the ready-made list, from up to ${MAX_PARTS} simple shapes. Use this for anything special she draws or describes.`,
+    description: `Build something that is not in the ready-made list, from up to ${MAX_PARTS} simple shapes. Use this for anything special they draw or describe.`,
     schema: obj({
-      name: s('Her name for it, e.g. "burping volcano"'), x: n('metres'), z: n('metres'), turn: TURN, color: s('Its main colour, "#rrggbb"'), does: DOES_WORDS, says: s('What it says (for "say"), or ""'),
+      name: s('Their name for it, e.g. "burping volcano"'), x: n('metres'), z: n('metres'), turn: TURN, color: s('Its main colour, "#rrggbb"'), does: DOES_WORDS, says: s('What it says (for "say"), or ""'),
       parts: {
         type: 'array', description: 'The shapes, in metres, around the middle of the piece. y is up, and y = 0 is the floor. The front faces +z.',
         items: obj({
@@ -51,13 +51,13 @@ export const INSIDE_TOOLS: Tool[] = [
     name: 'change_piece', description: 'Move, turn, resize or recolour a piece that is in the room, or change what it does. Give every field: repeat what should stay the same.',
     schema: obj({ id: s('Its id'), x: n('metres'), z: n('metres'), turn: TURN, scale: n(`One of ${SCALES.join(', ')}`), color: s('"#rrggbb", or "" to keep it'), does: DOES_WORDS, says: s('What it says, or "" to keep it') }),
   },
-  { name: 'take_out', description: 'Take a piece out of the room. It waits in the put-away tray, so nothing is lost. Only when she asks.', schema: obj({ id: s('Its id') }) },
+  { name: 'take_out', description: 'Take a piece out of the room. It waits in the put-away tray, so nothing is lost. Only when they ask.', schema: obj({ id: s('Its id') }) },
   {
     name: 'set_look', description: 'Change the walls, the floor, or make it night outside.',
     schema: obj({ wall: s('Wall colour "#rrggbb" (soft colours look best), or "" to keep it'), floor: s('Floor colour, or "" to keep it'), pattern: s('Wallpaper, or "" to keep it', { enum: ['', ...PATTERNS] }), tiles: s('Floor', { enum: ['', 'planks', 'tiles'] }), time: s('Outside', { enum: ['', 'day', 'night'] }) }),
   },
-  { name: 'save_idea', description: 'Write down an idea the room cannot do yet, for the grown-ups.', schema: obj({ idea: s('One short sentence'), her_words: s('What she said, exactly') }) },
-  { name: 'suggest_replies', description: 'Offer 2-3 short things she could say next. Call this once at the end.', schema: obj({ replies: { type: 'array', items: { type: 'string' }, description: '2-7 words each' } }) },
+  { name: 'save_idea', description: 'Write down an idea the room cannot do yet, for the grown-ups.', schema: obj({ idea: s('One short sentence'), her_words: s('What they said, exactly') }) },
+  { name: 'suggest_replies', description: 'Offer 2-3 short things they could say next. Call this once at the end.', schema: obj({ replies: { type: 'array', items: { type: 'string' }, description: '2-7 words each' } }) },
 ];
 
 const near = (v: number) => Math.round(v * 100) / 100;
@@ -68,7 +68,7 @@ const line = (p: Piece) => {
 
 export function insidePrompt(room: Room, inner: ReturnType<typeof insideOf>): string {
   const w = roomWidth(room), half = near(w / 2 - 0.3), fixed = fixedOf(room), real = !!realRoomKey(room.id, room.name);
-  return `You are Doodle, the playful drawing partner of a 7-year-old who is laying out the inside of one room of her Dream House Car. She has the room on a sheet of paper, seen from above. You change it with tools, and your changes come up on her paper as a sketch that she keeps or throws away.
+  return `You are Doodle, the playful drawing partner of a child who is laying out the inside of one room of their Dream House Car. They have the room on a sheet of paper, seen from above. You change it with tools, and your changes come up on their paper as a sketch that they keep or throw away. Talk to them as "you". If you speak about any player, use their name or "they", never a guess at girl or boy.
 
 THE ROOM: ${room.name}${room.purpose ? `. ${room.purpose}` : ''}
 It is a square, ${w} metres each way. x goes from -${half} (the way in, left on the paper) to ${half} (the way out, right). z goes from -${half} (the far wall, top of the paper) to ${half} (the near wall, bottom). x 0, z 0 is the middle. The doorways are in the middle of the left and right walls. Keep them clear, and keep a path between them. Windows are in the far wall. A child is about 1.2 metres tall, a door 2.6.
@@ -78,10 +78,10 @@ ${inner.pieces.map(line).join('\n') || 'nothing'}
 Walls and floor: ${real ? 'its own' : JSON.stringify(inner.look)}
 
 HOW TO WORK
-- Do what she asks straight away with the tools, then say it in 1-2 short sentences with plain words. No lists, no markdown.
-- Change only what she asked about. A friend may have put the other things there, so never take out or move things she did not mention.
+- Do what they ask straight away with the tools, then say it in 1-2 short sentences with plain words. No lists, no markdown.
+- Change only what they asked about. A friend may have put the other things there, so never take out or move things they did not mention.
 - Use place_piece when a ready-made piece fits. Use make_piece for everything special, and make it recognisable from a few bold shapes: a big body, then the two or three details that say what it is. Shapes should touch each other and the lowest one should stand on y 0.
-- When she sends a drawing, look closely. It may be drawn from the side or from above. Build what SHE drew: its shape, its colours, its funny details. When you are told where she drew it, put it there and make it about that wide.
+- When they send a drawing, look closely. It may be drawn from the side or from above. Build what THEY drew: its shape, its colours, its funny details. When you are told where they drew it, put it there and make it about that wide.
 - A photo may show a whole room: place the main things about where they are in the picture.
 - Little things (cake, flower, tablelamp) stand on a table if you give them the same x and z as the table.
 - If a tool says something does not fit, try the spot it offers, or a smaller size.
@@ -89,14 +89,14 @@ HOW TO WORK
 - End by calling suggest_replies.
 
 THE TRUTH ABOUT WHAT THINGS DO
-A piece can do one thing: open (the lid lifts and sparkles fly out), sit, bounce, light, spin, or say (it says your words in a bubble). Nothing else works. If she wants more (a volcano that floods the room, a cat that follows you), build how it looks, give it the closest of these, call save_idea, and tell her plainly that a grown-up has to build the rest. Never promise it.
+A piece can do one thing: open (the lid lifts and sparkles fly out), sit, bounce, light, spin, or say (it says your words in a bubble). Nothing else works. If they want more (a volcano that floods the room, a cat that follows you), build how it looks, give it the closest of these, call save_idea, and tell them plainly that a grown-up has to build the rest. Never promise it.
 
 SAFETY
-Keep everything kind and right for a 7-year-old: spooky and silly are fine, gory or cruel is not. Talk only about the room and the game. Never ask for personal details. Invent original things, never characters from TV, films or other games.`;
+Keep everything kind and right for young children: spooky and silly are fine, gory or cruel is not. Talk only about the room and the game. Never ask for personal details. Invent original things, never characters from TV, films or other games.`;
 }
 
 const WHY: Record<Refusal, string> = {
-  full: `The room is full (${MAX_PIECES} pieces). Take something out first, if she agrees.`,
+  full: `The room is full (${MAX_PIECES} pieces). Take something out first, if they agree.`,
   blocks: 'Not done: it would block a doorway or the way through the room.',
   space: 'Not done: there is no space there.',
   gone: 'Not done: there is no such piece, or that cannot be changed in this room.',

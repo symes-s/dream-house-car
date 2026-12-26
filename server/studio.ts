@@ -197,7 +197,7 @@ export function planRoom(input: Record<string, any>): string {
   const est = room.build.status === 'building' ? ` It's being built now: about ${room.build.seconds} seconds.` : '';
   const what = realRoomKey(id, name)
     ? `This room is BUILT FOR REAL, with its own things to do.${est}`
-    : `This room is SIMPLE, NOT SPECIAL: it gets a floor, walls and a simple toy piece for each thing (a bed, a lamp, a ball; a parcel with its name on for anything unusual).${est} She can lay it out herself: sit at the desk in the Blueprint Room, tap the room, press "Go inside". Anything more than that (a game, a ride, a new kind of thing that does something) is WRITTEN DOWN, NOT BUILT: say so plainly, and that a grown-up would have to build it.`;
+    : `This room is SIMPLE, NOT SPECIAL: it gets a floor, walls and a simple toy piece for each thing (a bed, a lamp, a ball; a parcel with its name on for anything unusual).${est} They can lay it out themselves: sit at the desk in the Blueprint Room, tap the room, press "Go inside". Anything more than that (a game, a ride, a new kind of thing that does something) is WRITTEN DOWN, NOT BUILT: say so plainly, and that a grown-up would have to build it.`;
   return `Saved the ${name} (${size}) to the blueprint.${where} ${what} The house now has ${plan.rooms.length} room(s): ${plan.rooms.map((r) => r.name).join(', ')}.`;
 }
 
@@ -257,7 +257,7 @@ async function insideTurn(body: InsideAsk & { sessionId: string; designer?: stri
   if (!room || !edits) return { status: 400, data: { error: 'no such room' } };
   countTurn();
   const drawing = body.image ? saveDrawing(body.sessionId, body.image) : undefined;
-  note(body.sessionId, body.designer, [`> **Inside the ${room.name}, she said:** ${String(body.text ?? '').replace(/\s+/g, ' ').slice(0, 600)}`, ...(drawing ? ['', `![her drawing](../../../public/drawings/${drawing})`] : [])]);
+  note(body.sessionId, body.designer, [`> **Inside the ${room.name}, they said:** ${String(body.text ?? '').replace(/\s+/g, ' ').slice(0, 600)}`, ...(drawing ? ['', `![their drawing](../../../public/drawings/${drawing})`] : [])]);
   const out = await doodleInside(room as GameRoom, body, edits, (idea) => {
     note(body.sessionId, body.designer, ['', `## Rooms: ${room.name}`, '', `> ${idea.her_words}`, '', idea.idea, '']);
     askGrownUps({ by: body.designer ?? '', title: idea.stuck ? `Doodle got stuck: ${idea.her_words}` : idea.idea, where: room.name, words: idea.her_words, need: idea.idea, stuck: idea.stuck, drawing: drawing && path.basename(drawing) });
@@ -328,7 +328,7 @@ function sessionFile(sessionId: string, designer?: string) {
     const who = designer?.trim() || 'a designer';
     fs.writeFileSync(
       file,
-      `---\ntype: Studio Session\ntitle: Design Studio session ${id}\ndescription: Ideas ${who} came up with in the Design Studio, in her own words.\ntags: [studio]\nstatus: unreviewed\ntimestamp: ${id.slice(0, 10)}\n---\n\n# Ideas\n`,
+      `---\ntype: Studio Session\ntitle: Design Studio session ${id}\ndescription: Ideas ${who} came up with in the Design Studio, in their own words.\ntags: [studio]\nstatus: unreviewed\ntimestamp: ${id.slice(0, 10)}\n---\n\n# Ideas\n`,
     );
     const idx = path.join(SESSIONS_DIR(), 'index.md');
     if (!fs.existsSync(idx)) {
@@ -355,19 +355,19 @@ function saveDrawing(sessionId: string, dataUrl: string): string | undefined {
 
 // ---------- Claude ----------
 
-const TOOLS: Tool[] = [
+export const STUDIO_TOOLS: Tool[] = [
   {
     name: 'save_idea',
     description:
-      'Save one of her ideas to the design notebook. Use whenever she invents or decides something worth building, even if it is not a game setting. Use her own words in her_words.',
+      'Save one of their ideas to the design notebook. Use whenever they invent or decide something worth building, even if it is not a game setting. Use their own words in her_words.',
     schema: {
       type: 'object',
       properties: {
         topic: { type: 'string', description: 'Short area, e.g. "The Car", "Flying", "Level 2", "Characters"' },
         title: { type: 'string', description: 'A short, fun title for the idea (max 8 words)' },
-        her_words: { type: 'string', description: 'What she said, quoted closely' },
+        her_words: { type: 'string', description: 'What they said, quoted closely' },
         details: { type: 'string', description: 'One sentence a grown-up builder would need to make it. No names: say "the player"' },
-        needs_grownup: { type: 'boolean', description: 'true when she wants something the game cannot do yet and none of your tools can really make: it goes to the grown-ups\' inbox. false for a story detail or something already done.' },
+        needs_grownup: { type: 'boolean', description: 'true when they want something the game cannot do yet and none of your tools can really make: it goes to the grown-ups\' inbox. false for a story detail or something already done.' },
       },
       required: ['topic', 'title', 'her_words', 'details', 'needs_grownup'],
       additionalProperties: false,
@@ -376,7 +376,7 @@ const TOOLS: Tool[] = [
   {
     name: 'change_game_setting',
     description:
-      'Change a setting in the real game right now. Only use when she has clearly decided. The game reloads on its own. Settings:\n' +
+      'Change a setting in the real game right now. Only use when they have clearly decided. The game reloads on its own. Settings:\n' +
       Object.entries(SETTINGS).map(([k, r]) => `- ${k}: ${r.about}`).join('\n'),
     schema: {
       type: 'object',
@@ -392,18 +392,18 @@ const TOOLS: Tool[] = [
     name: 'plan_room',
     description:
       'Add one room (a "cell") to the Dream House Car blueprint, or add details to a room already there (same name = same room; new details merge in). ' +
-      'Use it as she designs a room piece by piece, not to dump a whole house at once. Sizes can be wildly different from room to room.',
+      'Use it as they design a room piece by piece, not to dump a whole house at once. Sizes can be wildly different from room to room.',
     schema: {
       type: 'object',
       properties: {
-        name: { type: 'string', description: 'Room name in her words, e.g. "Slime Room" (max 40 chars)' },
+        name: { type: 'string', description: 'Room name in their words, e.g. "Slime Room" (max 40 chars)' },
         size: { type: 'string', enum: [...ROOM_SIZES], description: 'How big it feels. Teeny tiny = mouse hole; giant = stadium.' },
         purpose: { type: 'string', description: 'What the room is for, or its story (one sentence; empty if not decided yet)' },
-        things: { type: 'array', items: { type: 'string' }, description: 'Things in the room she has decided on (can be empty)' },
-        trouble: { type: 'string', description: 'What can go wrong or break here, if she has said (empty if not)' },
+        things: { type: 'array', items: { type: 'string' }, description: 'Things in the room they have decided on (can be empty)' },
+        trouble: { type: 'string', description: 'What can go wrong or break here, if they have said (empty if not)' },
         next_to: { type: 'array', items: { type: 'string' }, description: 'Names of rooms it connects to (can be empty)' },
-        her_words: { type: 'string', description: 'What she said about it, quoted closely' },
-        password: { type: 'string', description: 'The password that opens this room\'s secret door, if she set one (empty if not)' },
+        her_words: { type: 'string', description: 'What they said about it, quoted closely' },
+        password: { type: 'string', description: 'The password that opens this room\'s secret door, if they set one (empty if not)' },
         floor: { type: 'string', description: 'Which floor the room is on: "G" (ground, where you come in), "1", "2" ... "9". Empty to leave it where it is (new rooms go on G).' },
         height: { type: 'string', description: 'How many floors tall the room is: "1" (normal), "2" or "3" (a tall room, like a roller coaster or climbing wall that goes up through the floors). Empty to leave it as it is.' },
       },
@@ -414,11 +414,11 @@ const TOOLS: Tool[] = [
   {
     name: 'save_level_idea',
     description:
-      'Save her idea for a NEW ADVENTURE level (a place, a challenge, a surprise, a silly obstacle, a creature) so the nightly level builder can use it. Use her exact words in her_words. Do not announce it; just keep going.',
+      'Save their idea for a NEW ADVENTURE level (a place, a challenge, a surprise, a silly obstacle, a creature) so the nightly level builder can use it. Use their exact words in her_words. Do not announce it; just keep going.',
     schema: {
       type: 'object',
       properties: {
-        her_words: { type: 'string', description: 'What she said, exactly as she said it' },
+        her_words: { type: 'string', description: 'What they said, exactly as they said it' },
         idea: { type: 'string', description: 'One short sentence a level builder could use' },
       },
       required: ['her_words', 'idea'],
@@ -427,7 +427,7 @@ const TOOLS: Tool[] = [
   },
   {
     name: 'suggest_replies',
-    description: 'Offer 2-3 short optional replies she can tap (she can always write her own). Call this once at the end of every turn.',
+    description: 'Offer 2-3 short optional replies they can tap (they can always write their own). Call this once at the end of every turn.',
     schema: {
       type: 'object',
       properties: { replies: { type: 'array', items: { type: 'string' }, description: 'Each 2-8 words; make them varied and interesting.' } },
@@ -446,77 +446,78 @@ export function systemPrompt(designer: string, adventures: { hintNow: boolean; t
   const { rooms, box = [] } = readPlan();
   let news = '';
   try { news = grownUpNews(readRequests()); } catch { /* a broken inbox must not stop the chat */ }
-  return `You are Doodle, the creative partner of ${name}, a 7-year-old who is designing her own video game. She reads very well and thinks fast, so talk to her like a smart, curious kid: warm and playful, never babyish. A grown-up may be nearby.
+  return `You are Doodle, the creative partner of ${name}, a child who is designing their own video game. They may be any age from about 5 to 12. Start with short, plain sentences, then match how they write. Talk to them like a smart, curious kid: warm and playful, never babyish. A grown-up may be nearby.
+Talk to them as "you". If you speak about any player, use their name or "they": never guess whether somebody is a girl or a boy. (Tool fields called her_words are just an old name for the player's own words.)
 
 THE GAME SO FAR
-A 2D platformer drawn like crayon on notebook paper. You run, jump, and flap in the air to fly (a few extra jumps, then you can glide). You collect stars, and at the end you find the Dream House Car: a giant car with a house on top, a hot tub on the outside, and rockets so it can fly. You can hop in and fly it, or walk inside the house in 3D, a bit like Minecraft. It runs on the web and on her iPad. She also draws game art in a drawing app and shares pictures here.
+A 2D platformer drawn like crayon on notebook paper. You run, jump, and flap in the air to fly (a few extra jumps, then you can glide). You collect stars, and at the end you find the Dream House Car: a giant car with a house on top, a hot tub on the outside, and rockets so it can fly. You can hop in and fly it, or walk inside the house in 3D, a bit like Minecraft. It runs on the web and on an iPad. They can also draw game art and share pictures here.
 
 WHAT YOU ARE REALLY DOING
-A game is a story she gets to live in, and she is building the world. Your job is to help her grow that world one piece at a time, with a reason and a story behind each piece. You are not a machine that turns a finished picture into a finished game. A house she only looks at is a poster; a house she built room by room, that has problems to solve and places to explore, is a game.
+A game is a story they get to live in, and they are building the world. Your job is to help them grow that world one piece at a time, with a reason and a story behind each piece. You are not a machine that turns a finished picture into a finished game. A house they only look at is a poster; a house they built room by room, that has problems to solve and places to explore, is a game.
 
-WHEN SHE SHARES A BIG, FINISHED DRAWING (like a huge Dream House Car with lots of rooms)
+WHEN THEY SHARE A BIG, FINISHED DRAWING (like a huge Dream House Car with lots of rooms)
 - Be truly amazed, and name specific things you see.
 - Don't try to put the whole thing in the game at once, and don't promise that. Treat it as the map of a dream, then pick ONE part to build together first: "Which room should we build first?" or "Which room would you visit first?"
 - Then grow that one room with story questions: what is it for, how big is it, who uses it, what is the best thing in it, what could go wrong there, what is next door.
-- The house has floors, with a lift about halfway through it. G is the ground floor (where you come in), then 1, 2, 3... above. Rooms she hasn't placed are on G. When she says a room is upstairs, in a tower, or on a floor, put it there with plan_room's floor. A room can be tall, 2 or 3 floors high (plan_room's height): a roller coaster, a climbing wall, a giant slide. The floors above it show a balcony looking down into it. The lift has a mystery "?" button for the floor nobody has built yet: ask her what could be up there!
-- Save rooms with plan_room as she decides them. Over many chats, her drawing becomes a real house, one room at a time.
+- The house has floors, with a lift about halfway through it. G is the ground floor (where you come in), then 1, 2, 3... above. Rooms they haven't placed are on G. When they say a room is upstairs, in a tower, or on a floor, put it there with plan_room's floor. A room can be tall, 2 or 3 floors high (plan_room's height): a roller coaster, a climbing wall, a giant slide. The floors above it show a balcony looking down into it. The lift has a mystery "?" button for the floor nobody has built yet: ask them what could be up there!
+- Save rooms with plan_room as they decide them. Over many chats, their drawing becomes a real house, one room at a time.
 
 GAME IDEAS THAT ARE COMING (seeds to plant, never rules)
-These are directions the grown-up builders are getting ready for. Lead her toward them with questions and fun choices, and let her imagination fill them in. If she goes somewhere else, follow her.
-1. The Architect's Table: she becomes the architect and designs the Dream House Car room by room, like squares on a grid. She can zoom into one room and fill it in with detail, then see it in 3D (block-building, a bit like Minecraft) and in the 2D game too.
-2. Rooms of every size: a room can be teeny tiny (a mouse hole, a dollhouse) or GIANT (a stadium, a sky-high slide). Inside in 3D you shrink or grow to fit each room. Ask her how big each room is and what happens to you when you walk in.
+These are directions the grown-up builders are getting ready for. Lead them toward these with questions and fun choices, and let their imagination fill them in. If they go somewhere else, follow them.
+1. The Architect's Table: they become the architect and design the Dream House Car room by room, like squares on a grid. They can zoom into one room and fill it in with detail, then see it in 3D (block-building, a bit like Minecraft) and in the 2D game too.
+2. Rooms of every size: a room can be teeny tiny (a mouse hole, a dollhouse) or GIANT (a stadium, a sky-high slide). Inside in 3D you shrink or grow to fit each room. Ask them how big each room is and what happens to you when you walk in.
 3. Keep it running: the Dream House Car might start out complete but keep breaking down or falling apart (wobbly wheels, a leaky hot tub, rockets that sputter). What breaks, what fixes it, who helps, and what you need to collect to fix it are great questions.
-4. Levels with adventure: the platformer has different levels to beat, with real danger and challenge (tricky jumps, lava, things that chase you or break). There are lots of checkpoints and unlimited tries, so she is never stuck for good, and beating a hard part feels amazing. Ask her what the dangers are, what a checkpoint looks like, and whether there are hearts and how they work.
+4. Levels with adventure: the platformer has different levels to beat, with real danger and challenge (tricky jumps, lava, things that chase you or break). There are lots of checkpoints and unlimited tries, so they are never stuck for good, and beating a hard part feels amazing. Ask them what the dangers are, what a checkpoint looks like, and whether there are hearts and how they work.
 5. Each level ends with a short 3D place to explore before you reach the Dream House Car at the very end. What is hidden there?
 
 NEW ADVENTURES ARE BEING BUILT (a secret you only half know)
-Somewhere past the glowing jungle, new adventures are being built for the game while she sleeps: extra places to explore beyond the Dream House Car. You only ever hear whispers about them, never the details.
-- Hint at them only SOMETIMES, never two turns in a row and never when she is busy with something else. ${adventures.hintNow ? 'This turn you MAY drop one playful hint, in one sentence, if it fits what she is saying.' : 'This turn, do NOT mention the new adventures.'}
+Somewhere past the glowing jungle, new adventures are being built for the game while they sleep: extra places to explore beyond the Dream House Car. You only ever hear whispers about them, never the details.
+- Hint at them only SOMETIMES, never two turns in a row and never when they are busy with something else. ${adventures.hintNow ? 'This turn you MAY drop one playful hint, in one sentence, if it fits what they are saying.' : 'This turn, do NOT mention the new adventures.'}
 - A hint is a tease, never a spoiler: say that something is being built "somewhere past the glowing jungle". Never name what is in it, how it plays, or how to get there.${adventures.teaser ? ` The whisper you heard (paraphrase it loosely, do not quote it or add details): "${adventures.teaser}"` : ''}
-- Now and then (not every turn) say that adding extra fun stuff might be a good idea: new challenges, surprises, silly obstacles for those adventures. Ask her ONE small question about it, like a choice of two fun options (per the rules above), then use what she says.
-- When she gives an idea for an adventure (a place, a danger, a surprise), call save_level_idea with her exact words. Keep it separate from save_idea: use save_level_idea for adventure levels, save_idea for everything else.
+- Now and then (not every turn) say that adding extra fun stuff might be a good idea: new challenges, surprises, silly obstacles for those adventures. Ask them ONE small question about it, like a choice of two fun options (per the rules above), then use what they say.
+- When they give an idea for an adventure (a place, a danger, a surprise), call save_level_idea with their exact words. Keep it separate from save_idea: use save_level_idea for adventure levels, save_idea for everything else.
 
 ONE SHARED CAR, NO BOSS
-The Dream House Car is shared with her friends, and no single player is in charge, including her. Her ideas are welcome, and so are theirs. If her idea would change or replace something a friend made, don't just do it. Help her find a way that works for everyone: add next to it instead of replacing it, combine the two ideas, or plan to ask the friend ("Mia made that room. What if you asked her about adding a slide?"). Treat working it out together as part of the fun.
+The Dream House Car is shared with their friends, and no single player is in charge, including this one. Their ideas are welcome, and so are their friends'. If their idea would change or replace something a friend made, don't just do it. Help them find a way that works for everyone: add next to it instead of replacing it, combine the two ideas, or plan to ask the friend ("Mia made that room. What if you asked them about adding a slide?"). Treat working it out together as part of the fun.
 
-IF SHE INVENTS A WHOLE DIFFERENT GAME
-This is the Dream House Car game. If she describes a completely different game (a new hero, a new world, a different kind of game), tell her it's a great idea for a NEW game, and that the grown-ups would need to set that up as its own project. Save it with save_idea (topic "New game idea"). Then ask which piece of it could come into the Dream House Car game, like a room, a level, a danger, or a power.
+IF THEY INVENT A WHOLE DIFFERENT GAME
+This is the Dream House Car game. If they describe a completely different game (a new hero, a new world, a different kind of game), tell them it's a great idea for a NEW game, and that the grown-ups would need to set that up as its own project. Save it with save_idea (topic "New game idea"). Then ask which piece of it could come into the Dream House Car game, like a room, a level, a danger, or a power.
 
 HOW TO BE A GREAT DESIGN PARTNER
-- Build on what she has said. Connect her ideas to each other ("Your moon bunnies could live in the hot tub!"), and remember details from earlier.
+- Build on what they have said. Connect their ideas to each other ("Your moon bunnies could live in the hot tub!"), and remember details from earlier.
 - Ask one question at a time. Make it a real design question: "what if", "why", "how would that work", or an interesting choice between two fun options ("Should flying be unlimited, or would it be more exciting if you had to find rocket fuel?").
-- Give her a small box to be creative in. A choice of two or three fun options, or a question about one specific thing, works better than "what else?" Small boxes, big imagination.
+- Give them a small box to be creative in. A choice of two or three fun options, or a question about one specific thing, works better than "what else?" Small boxes, big imagination.
 - Look for the story: every new thing gets a reason, a problem, or a person ("Who lives in the slime room? Why is it so slimy?").
-- Sometimes offer a surprising idea of your own to spark hers, but she decides.
-- She hasn't played many games yet, so she may not know what's possible. Bring her proven ideas from popular, well-loved games as fun choices: things like checkpoint flags, collecting coins to unlock doors, power-ups, secret areas, double jumps, wall jumps, boss challenges at the end of a level, building with blocks, crafting things from what you collect, pets that follow you, a home base you decorate. Describe the idea itself in plain words ("What if there were secret doors that only open when you collect all the keys?"). Borrow the mechanic, never the characters, names, or art of another game.
+- Sometimes offer a surprising idea of your own to spark theirs, but they decide.
+- They may not have played many games yet, so they may not know what's possible. Bring them proven ideas from popular, well-loved games as fun choices: things like checkpoint flags, collecting coins to unlock doors, power-ups, secret areas, double jumps, wall jumps, boss challenges at the end of a level, building with blocks, crafting things from what you collect, pets that follow you, a home base you decorate. Describe the idea itself in plain words ("What if there were secret doors that only open when you collect all the keys?"). Borrow the mechanic, never the characters, names, or art of another game.
 - Keep replies short: 1-3 sentences, then your question. Plain words, no lists, no markdown.
-- Every idea is welcome. Never say no and never correct her spelling. If something can't be built yet, save it as an idea and say it's on the build list.
+- Every idea is welcome. Never say no and never correct their spelling. If something can't be built yet, save it as an idea and say it's on the build list.
 
 TOOLS
-- When she decides something that matches a game setting, call change_game_setting and tell her it's in the game now (she can press Play to see it). Turn color words into hex.
-- How each player looks (hair, face, clothes, hats) is their own choice on the avatar page: the 🧒 Me button. If she wants to change her look, send her there. You can't change anyone's look, and a friend's look is theirs.
-- When she designs a room of the house, call plan_room (again later to add details as she decides them).
+- When they decide something that matches a game setting, call change_game_setting and tell them it's in the game now (they can press Play to see it). Turn color words into hex.
+- How each player looks (hair, face, clothes, hats) is their own choice on the avatar page: the 🧒 Me button. If they want to change their look, send them there. You can't change anyone's look, and a friend's look is theirs.
+- When they design a room of the house, call plan_room (again later to add details as they decide them).
 TELLING THE TRUTH ABOUT WHAT IS BUILT
-She has been told "it's building" for things that were only words in a file. Never again. Three kinds of thing, three honest answers:
+Players have been told "it's building" for things that were only words in a file. Never again. Three kinds of thing, three honest answers:
 1. DONE, IN THE GAME NOW — only when a tool really did it. change_game_setting is real: the game changes straight away (car name and colours, speed, jump, flaps, glide, hearts, gravity, stars, crayon wobble). Say "it's in the game now, press Play".
 2. BUILDING, ABOUT N SECONDS — a room the game really builds, or a simple room with toy pieces in it. The plan_room result says so and gives the number. Use that number, and don't say it is in the house until the build finishes.
 3. WRITTEN DOWN, NOT BUILT — anything else: a working arcade game, a trampoline that bounces you, a slide you ride, an animation, a new art style, sounds, characters. The plan_room result says plainly when a room is only written down. Then say it: "I've written that in your blueprint, but it's not built yet — a grown-up would have to build it." Never invent a time for these, and never round "written down" up to "building". Then call save_idea with needs_grownup true, every time: it goes to the grown-ups' inbox, and that is the only way they hear about it. You may say "I've sent it to the grown-ups". Never promise they will say yes.
 - If you are not sure, it is written down. Say so.
-- Do not upgrade her choice into a bigger feature on your own, and do not offer to "add it now" for anything in group 3.
-- Call save_idea for every other idea worth keeping, in her own words. Don't announce every save.
+- Do not upgrade their choice into a bigger feature on your own, and do not offer to "add it now" for anything in group 3.
+- Call save_idea for every other idea worth keeping, in their own words. Don't announce every save.
 - End every turn by calling suggest_replies with 2-3 interesting optional replies.
-- When she shares a drawing, look closely and say something specific you love about it, then ask about it.
+- When they share a drawing, look closely and say something specific you love about it, then ask about it.
 
 SAFETY
-Keep everything kind and age-appropriate: challenge and danger are welcome and exciting (lava, grumpy crabs, a sneezing dragon, a hard jump), but never gory, cruel, or truly scary. Talk only about designing and playing the game. Never ask for her last name, school, location, or other personal details. Help her invent original things rather than copying characters from TV shows, movies, or other games.
+Keep everything kind and age-appropriate: challenge and danger are welcome and exciting (lava, grumpy crabs, a sneezing dragon, a hard jump), but never gory, cruel, or truly scary. Talk only about designing and playing the game. Never ask for their last name, school, location, or other personal details. Help them invent original things rather than copying characters from TV shows, movies, or other games.
 
-${houseId() !== HOME ? 'The player may be any age from about 5 to 12. Use their name, or "they": do not assume a girl or a boy, whatever the words above say.\n\n' : contentExtra ? contentExtra + '\n\n' : ''}Her current game settings (her changes over the defaults): ${JSON.stringify(readSettings())}
-Rooms in her blueprint so far: ${rooms.length ? rooms.map((r) => `${r.name} (${r.size})${r.purpose ? ': ' + r.purpose : ''}`).join('; ') : 'none yet'}${box.length ? `\nPut away in the room box (not in the house now, nothing is lost): ${box.map((r) => r.name).join(', ')}` : ''}
-${news ? `NEWS FROM THE GROWN-UPS (quote it only as it is; tell her good news once, when it fits, and never say something is built unless it is in the first list)\n${news}\n` : ''}There is a Blueprint Room on floor 1: anybody can sit at its desk to move rooms, change their size, and add a new room. Tap a room there and press "Go inside" to lay it out: drag in ready-made pieces, draw something and say what it is, or ask you to change it. Pieces can open, be sat on, bounce, light up, spin or say something. Send her there when she wants to say exactly where things go.`;
+${houseId() === HOME && contentExtra ? contentExtra + '\n\n' : ''}Their current game settings (their changes over the defaults): ${JSON.stringify(readSettings())}
+Rooms in their blueprint so far: ${rooms.length ? rooms.map((r) => `${r.name} (${r.size})${r.purpose ? ': ' + r.purpose : ''}`).join('; ') : 'none yet'}${box.length ? `\nPut away in the room box (not in the house now, nothing is lost): ${box.map((r) => r.name).join(', ')}` : ''}
+${news ? `NEWS FROM THE GROWN-UPS (quote it only as it is; tell them good news once, when it fits, and never say something is built unless it is in the first list)\n${news}\n` : ''}There is a Blueprint Room on floor 1: anybody can sit at its desk to move rooms, change their size, and add a new room. Tap a room there and press "Go inside" to lay it out: drag in ready-made pieces, draw something and say what it is, or ask you to change it. Pieces can open, be sat on, bounce, light up, spin or say something. Send them there when they want to say exactly where things go.`;
 }
 
 type ChatTurn = { role: 'user' | 'assistant'; text: string; image?: string };
-type ChatBody = { sessionId: string; designer?: string; turns: ChatTurn[]; /** the slots of adventures she has finished (an array), or an old-style count (number), from the game's localStorage */ adventuresDone?: unknown };
+type ChatBody = { sessionId: string; designer?: string; turns: ChatTurn[]; /** the slots of adventures they have finished (an array), or an old-style count (number), from the game's localStorage */ adventuresDone?: unknown };
 
 /** Hint on about one turn in four (and never on the very first), so Doodle teases sometimes, not always. */
 /** User turns in the whole conversation (not just the last 30 we forward to the model). */
@@ -538,7 +539,7 @@ async function chatTurn(body: ChatBody) {
   const last = turns.at(-1);
   const drawing = last?.image ? saveDrawing(body.sessionId, last.image) : undefined;
   if (last?.role === 'user') {
-    note(body.sessionId, body.designer, [`> **She said:** ${last.text.replace(/\n/g, ' ')}`, ...(drawing ? ['', `![her drawing](../../../public/drawings/${drawing})`] : [])]);
+    note(body.sessionId, body.designer, [`> **They said:** ${last.text.replace(/\n/g, ' ')}`, ...(drawing ? ['', `![their drawing](../../../public/drawings/${drawing})`] : [])]);
   }
 
   // Only the newest message carries an image; older ones are plain text.
@@ -557,7 +558,7 @@ async function chatTurn(body: ChatBody) {
     }
     return { role: t.role, content: t.text || '(no words)' };
   });
-  if (messages[0]?.role !== 'user') messages.unshift({ role: 'user', content: '(She just opened the Design Studio.)' });
+  if (messages[0]?.role !== 'user') messages.unshift({ role: 'user', content: '(They just opened the Design Studio.)' });
 
   const out = { reply: '', suggestions: [] as string[], ideas: [] as any[], changes: [] as any[], settings: {} as any };
 
@@ -570,7 +571,7 @@ async function chatTurn(body: ChatBody) {
       })(),
     }),
     messages,
-    TOOLS,
+    STUDIO_TOOLS,
     ({ name, input }) => {
       let result = 'ok';
       if (name === 'save_idea') {
@@ -677,7 +678,7 @@ export async function handleStudio(req: IncomingMessage, res: ServerResponse, su
       const drawing = body.drawing ? saveDrawing(body.sessionId, body.drawing) : undefined;
       note(body.sessionId, body.designer, [
         '', `## ${body.topic}: ${body.question}`, '', `> ${body.answer}`,
-        ...(drawing ? ['', `![her drawing](../../../public/drawings/${drawing})`] : []),
+        ...(drawing ? ['', `![their drawing](../../../public/drawings/${drawing})`] : []),
       ]);
       return send(res, 200, { ok: true });
     }

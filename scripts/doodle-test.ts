@@ -58,7 +58,7 @@ try {
   check(!!one.reply, 'turn 1 has a spoken reply', one.reply.slice(0, 90));
   check(one.changes.some((c: any) => c.setting === 'car.rocketFlameColor'), 'turn 1 changed the flame colour', JSON.stringify(one.changes));
   check(one.suggestions.length > 0, 'turn 1 offered quick replies', JSON.stringify(one.suggestions));
-  const written = JSON.parse(fs.readFileSync(path.join(dataDir, 'design-settings.json'), 'utf8'));
+  const written = JSON.parse(fs.readFileSync(path.join(dataDir, 'settings.json'), 'utf8'));
   check(/^#[0-9a-f]{6}$/.test(written.car?.rocketFlameColor ?? ''), 'the setting reached the game file', written.car?.rocketFlameColor);
 
   // 2. A room: writes the blueprint.
@@ -66,7 +66,7 @@ try {
   turns.push({ role: 'user', text: 'Make a giant slime room where you slide down and it is slimy.' });
   const two = await ask(turns);
   check(!!two.reply, 'turn 2 has a spoken reply', two.reply.slice(0, 90));
-  const plan = JSON.parse(fs.readFileSync(path.join(dataDir, 'dream-house-plan.json'), 'utf8'));
+  const plan = JSON.parse(fs.readFileSync(path.join(dataDir, 'plan.json'), 'utf8'));
   check(plan.rooms?.some((r: any) => /slime/i.test(r.name)), 'turn 2 saved the Slime Room', plan.rooms?.map((r: any) => `${r.name} (${r.size})`).join(', '));
 
   // 3. A drawing: image input must be understood.
@@ -77,7 +77,7 @@ try {
   check(fs.existsSync(path.join(dataDir, 'drawings')), 'the drawing was saved');
 
   const answers = fs.readFileSync(path.join(dataDir, 'ideas', `${newSession}.md`), 'utf8');
-  check(/She said|slime|Slime/i.test(answers), 'the notebook recorded the session');
+  check(/They said|slime/i.test(answers), 'the notebook recorded the session');
 } catch (e) {
   check(false, 'test run', (e as Error).message);
 } finally {

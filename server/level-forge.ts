@@ -176,7 +176,7 @@ export function difficultyFor(count: number, total: number, falls?: number) {
 export type PromptInput = {
   content: ForgeContent;
   examples: Level[];
-  /** Her recent ideas, in her own words, short. */
+  /** The designers' recent ideas, in their own words, short. */
   ideas: string[];
   /** Level ideas saved with Doodle's save_level_idea, in her words. */
   levelIdeas: string[];
@@ -242,9 +242,9 @@ Difficulty target: ${p.difficulty.guidance}.
 Theme guide: ${themes || 'a number from 0 (calm) to 1 (wildest)'}. Move the theme gently across the levels, not in jumps. Make this one feel different from the ones made so far:
 ${prev}
 
-Her recent ideas, in her own words (take inspiration, do not copy characters from other games):
+The designers' recent ideas, in their own words (take inspiration, do not copy characters from other games):
 ${p.ideas.length ? p.ideas.map((i) => `- ${i}`).join('\n') : '- (none yet)'}
-Level ideas she saved with Doodle:
+Level ideas they saved with Doodle:
 ${p.levelIdeas.length ? p.levelIdeas.map((i) => `- ${i}`).join('\n') : '- (none yet)'}
 
 Example levels (valid data in this schema; write something new, not a copy):
@@ -340,7 +340,7 @@ export function recentIdeas(sessionsDir: string, max = 6, maxChars = 160): strin
   for (const f of files) {
     let text = '';
     try { text = fs.readFileSync(path.join(sessionsDir, f), 'utf8'); } catch { continue; }
-    const lines = text.split('\n').filter((l) => l.startsWith('> ')).map((l) => cleanText(l.replace(/^> (\*\*She said:\*\*)?\s*/, ''), maxChars)).filter(Boolean);
+    const lines = text.split('\n').filter((l) => l.startsWith('> ')).map((l) => cleanText(l.replace(/^> (\*\*(?:She|They) said:\*\*)?\s*/, ''), maxChars)).filter(Boolean);
     for (const l of lines.reverse()) { if (out.length < max && !out.includes(l)) out.push(l); }
     if (out.length >= max) break;
   }
