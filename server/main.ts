@@ -1,5 +1,5 @@
 /**
- * Production server for game.example.com (runs on the homelab, behind a Cloudflare Tunnel).
+ * Production server (runs on the homelab, behind a Cloudflare Tunnel).
  *
  *   node server/main.ts        (Node 26 runs TypeScript directly; build the client first: npm run build)
  *
@@ -27,12 +27,12 @@ import { getGameServer } from './game-server.ts';
 import { CarRoom } from './car-room.ts';
 import { handleStudio, designResponse, send, setOnDesignChange, initBuilds, setPromptExtra, DRAWINGS_DIR, SESSIONS_DIR } from './studio.ts';
 import { studio as content } from '../content/studio.ts';
-import { createPasses, createJoin, page, SCAN_BUTTON, SCAN_PAGE } from './passes.ts';
+import { createPasses, createJoin, page, SCAN_BUTTON, scanPage } from './passes.ts';
 import { createAdmin } from './admin.ts';
 import { createFamilies } from './admin-families.ts';
 import { createParents } from './parents.ts';
 import { createParentPages } from './parent-pages.ts';
-import { FRONT_PAGE, privacyPage } from './site.ts';
+import { frontPage, privacyPage } from './site.ts';
 import { inHouse } from './house.ts';
 import { whoAnswers } from './ai.ts';
 import { extraLevelsResponse } from './level-forge.ts';
@@ -132,20 +132,20 @@ const server = http.createServer(async (req, res) => {
   if (p === '/healthz') return void res.end('ok');
   if (p === '/join') return join(req, res, url);
   // The camera page and its two scripts are open to everyone: you need them to get a pass in the first place.
-  if (p === '/scan') return html(res, 200, SCAN_PAGE);
+  if (p === '/scan') return html(res, 200, scanPage([publicUrl, process.env.OLD_URLS]));
   if (['/scan/jsQR.js', '/scan/scan.js'].includes(p) && serveFile(res, DIST, p, 'no-cache')) return;
   // Grown-ups' pages have their own password; a grown-up's computer may have no player pass.
   if (p === '/admin' || p.startsWith('/admin/')) return void admin.handle(req, res, url).catch(() => { if (!res.headersSent) html(res, 500, page('Oops', '<p>Something went wrong.</p>')); else res.end(); });
   const sorry = () => { if (!res.headersSent) html(res, 500, page('Oops', '<p>Something went wrong.</p>')); else res.end(); };
   if (p === '/parents' || p.startsWith('/parents/')) return void parentPages.handle(req, res, url).catch(sorry);
-  if (p === '/welcome') return html(res, 200, FRONT_PAGE);
+  if (p === '/welcome') return html(res, 200, frontPage(process.env.KIT_URL));
   if (p === '/privacy') return html(res, 200, privacyPage(whoAnswers()));
   if (p.startsWith('/site/') && serveFile(res, DIST, p, 'public, max-age=86400')) return;
   // Browsers fetch the manifest and home-screen icon without cookies; they reveal nothing.
   if (['/manifest.webmanifest', '/icon.svg', '/icon-180.png'].includes(p) && serveFile(res, DIST, p, 'no-cache')) return;
   const pass = passes.passFor(req);
   if (!pass) {
-    if (p === '/') return html(res, 200, FRONT_PAGE);
+    if (p === '/') return html(res, 200, frontPage(process.env.KIT_URL));
     if (p.startsWith('/api/') || game.handles(p)) return send(res, 401, { error: 'scan your card' });
     return html(res, 401, page('Dream House Car', `<h1>🏠🚗✨</h1><p>Scan your Dream House Car card to come in!</p>${SCAN_BUTTON}<p style="font-size:20px">No camera? <a href="/join">Type your code instead</a></p>`));
   }

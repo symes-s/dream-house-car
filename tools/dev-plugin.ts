@@ -16,12 +16,12 @@ import { handleStudio, designResponse, send, setOnDesignChange, initBuilds, setP
 import { studio as content } from '../content/studio.ts';
 import { getGameServer } from '../server/game-server.ts';
 import { CarRoom } from '../server/car-room.ts';
-import { createPasses, createJoin, devPassesFile, SCAN_PAGE } from '../server/passes.ts';
+import { createPasses, createJoin, devPassesFile, scanPage } from '../server/passes.ts';
 import { createAdmin } from '../server/admin.ts';
 import { createFamilies } from '../server/admin-families.ts';
 import { createParents } from '../server/parents.ts';
 import { createParentPages } from '../server/parent-pages.ts';
-import { FRONT_PAGE, privacyPage } from '../server/site.ts';
+import { frontPage, privacyPage } from '../server/site.ts';
 import { whoAnswers } from '../server/ai.ts';
 import { HOME, inHouse } from '../server/house.ts';
 import { extraLevelsResponse } from '../server/level-forge.ts';
@@ -55,13 +55,13 @@ export function devServer(): Plugin {
       server.middlewares.use((req, res, next) => inHouse(houseFor(req.headers.cookie ?? ''), () => {
         const p = (req.url ?? '/').split('?')[0];
         const page = (body: string) => { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(body); };
-        if (p === '/welcome') return page(FRONT_PAGE);
+        if (p === '/welcome') return page(frontPage(process.env.KIT_URL));
         if (p === '/privacy') return page(privacyPage(whoAnswers()));
         if (p === '/parents' || p.startsWith('/parents/')) return void parentPages.handle(req, res, new URL(req.url ?? '/', 'http://local')).catch(next);
         const pass = passes.passFor(req);
         if (p === '/houses' && pass) return parentPages.houses(req, res, new URL(req.url ?? '/', 'http://local'), pass);
         if (p === '/play' && pass && parentPages.mustPick(req, pass)) return void res.writeHead(302, { Location: '/houses' }).end();
-        if (p === '/scan') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return void res.end(SCAN_PAGE); }
+        if (p === '/scan') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return void res.end(scanPage([process.env.PUBLIC_URL, process.env.OLD_URLS])); }
         if (p === '/join') return join(req, res, new URL(req.url ?? '/', 'http://local'));
         if (p === '/admin' || p.startsWith('/admin/')) return void admin.handle(req, res, new URL(req.url ?? '/', 'http://local'));
         if (p === '/') {

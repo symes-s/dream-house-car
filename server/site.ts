@@ -75,7 +75,8 @@ nav{position:relative;z-index:3;display:flex;justify-content:space-between;align
 `;
 const pic = (name: string, w: number, h: number, alt = '', cls = '') => `<img src="/site/${name}.webp" width="${w}" height="${h}" alt="${alt}"${cls ? ` class="${cls}"` : ''}>`;
 
-export const FRONT_PAGE = doc('Dream House Car', FRONT, `<section class="way"><div class="stage sky">${pic('sun', 160, 160, '', 'sun')}${pic('sky-cloud-0', 230, 100, '', 'cloud')}${pic('sky-cloud-1', 230, 100, '', 'cloud two')}${pic('sky-cloud-0', 230, 100, '', 'cloud three')}
+/** `kitUrl` (KIT_URL): where other families can get the starter kit; left out, there is no link. */
+export const frontPage = (kitUrl = '') => doc('Dream House Car', FRONT, `<section class="way"><div class="stage sky">${pic('sun', 160, 160, '', 'sun')}${pic('sky-cloud-0', 230, 100, '', 'cloud')}${pic('sky-cloud-1', 230, 100, '', 'cloud two')}${pic('sky-cloud-0', 230, 100, '', 'cloud three')}
 <nav><span>Dream House Car</span><a class="skip" href="#sign-in">Sign in</a></nav>
 <div class="beat b1 on" data-from="0" data-to=".2"><h1>A house on wheels, designed by kids</h1><p>Dream House Car is a game for the browser and the iPad. Children play it, and they build it too: they dream up rooms with Doodle, an AI helper, and the house gets bigger.</p></div>
 <div class="beat b2" data-from=".2" data-to=".39"><h2>Play it</h2><p>Run, climb and leap through jungles, caves and a desert. Win over a dragon. Then find the car, step inside, and walk around the house in 3D.</p></div>
@@ -94,7 +95,7 @@ ${pic('stone', 120, 69, '', 'stone').repeat(5)}<div class="grass"></div></div></
 <ol><li><p>Open your invitation link and make an account. Your family gets a house of its own.</p></li><li><p>Add your children. A nickname is enough.</p></li><li><p>Print their cards. They scan the card on an iPad or computer, and they are in.</p></li><li><p>Invite another family to your house if you like. You can stop the visits at any time.</p></li></ol>
 <p><a class="button main" href="/parents">Sign in to your family’s page</a></p>
 <div class="keep"><h2>What the game keeps</h2><p>Your email address, your children’s nicknames, and what they make. There are no adverts, and nothing is sold. <a href="/privacy">Read exactly what is kept, and where it goes</a>.</p></div>
-<div class="gems">${pic('crystal-0', 130, 150)}${pic('crystal-1', 130, 150)}${pic('crystal-0', 130, 150)}</div></div></section></main>`, true, '/site/ride.js?v=2');
+${/^https:\/\/[^\s"<>]+$/.test(kitUrl) ? `<div class="keep"><h2>Make your own</h2><p>If somebody at your house likes to tinker with computers, you can build a game like this with your own children. <a href="${esc(kitUrl)}">Get the free starter kit on GitHub</a>.</p></div>\n` : ''}<div class="gems">${pic('crystal-0', 130, 150)}${pic('crystal-1', 130, 150)}${pic('crystal-0', 130, 150)}</div></div></section></main>`, true, '/site/ride.js?v=2');
 
 /** Plain and true: change this when the game starts keeping or sending anything else. `ai` is who gets the chats now (ai.ts). */
 export const privacyPage = (ai: string | undefined) => sitePage('What the game keeps', `<h1>What the game keeps</h1>

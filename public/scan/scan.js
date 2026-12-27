@@ -16,11 +16,13 @@
 
   function say(text) { msg.textContent = text; }
 
-  // Only a card from this site is accepted: a link to /join with a code in it.
+  // Only a card from this game is accepted: a link to /join with a code in it, at this address or one the game also
+  // has (data-sites, from the server). The code is only ever sent to the site we are on.
+  var sites = (msg.getAttribute('data-sites') || '').split(' ').concat(location.origin);
   function codeFrom(text) {
     try {
       var u = new URL(text, location.href);
-      if (u.origin === location.origin && u.pathname === '/join') {
+      if (sites.indexOf(u.origin) >= 0 && u.pathname === '/join') {
         var c = u.searchParams.get('code');
         if (c && c.length <= 200) return c;
       }

@@ -240,10 +240,20 @@ function sendHtml(res: ServerResponse, status: number, body: string, headers: Re
 }
 
 /** The big camera button for the sign-in pages. */
+/** Just the origins ("https://a.example"), dropping anything that is not a web address. */
+function origins(sites: (string | undefined)[]) {
+  const out = new Set<string>();
+  for (const s of sites.flatMap((x) => (x ?? '').split(','))) {
+    try { const u = new URL(s.trim()); if (/^https?:$/.test(u.protocol)) out.add(u.origin); } catch { /* not an address */ }
+  }
+  return [...out];
+}
+
 export const SCAN_BUTTON = '<a class="btn" href="/scan">📷 Scan my card</a>';
 
-/** /scan: the camera page. Open to everyone (no pass yet); its scripts are /scan/jsQR.js and /scan/scan.js. */
-export const SCAN_PAGE = page('Scan your card', `<h1>📷</h1><p id="msg">Opening the camera…</p>
+/** /scan: the camera page. Open to everyone (no pass yet); its scripts are /scan/jsQR.js and /scan/scan.js.
+ *  `sites`: every address this game has had (PUBLIC_URL, OLD_URLS), so a card printed for one works at another. */
+export const scanPage = (sites: (string | undefined)[] = []) => page('Scan your card', `<h1>📷</h1><p id="msg" data-sites="${origins(sites).join(' ')}">Opening the camera…</p>
 <video id="v" playsinline muted hidden></video>
 <button id="start" type="button" hidden>📷 Open the camera</button>
 <p style="font-size:20px"><a href="/join">Type your code instead</a></p>

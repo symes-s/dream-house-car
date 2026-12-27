@@ -8,5 +8,8 @@ ingress:
   # Host header can never reach the internal *.internal.example.com sites.
   - hostname: game.example.com
     service: http://127.0.0.1:8080
+  # An older address goes here too. Keep it: old cards and Home Screen icons open it.
+  # - hostname: <OLD_ADDRESS>
+  #   service: http://127.0.0.1:8080
   # Required catch-all; anything else gets a 404.
   - service: http_status:404
