@@ -11,12 +11,15 @@ import { blendAssist, rampSteer, springBack, wheelDrag, wheelToSteer } from './s
 import { loadAvatar } from '../../avatar/store.ts';
 import type { Avatar } from '../../avatar/avatar.ts';
 import { riderAvatar } from './riders.ts';
+import { soundButton } from '../../sound/sound.ts';
 import { createSound } from './sound.ts';
 import { COUCHES, couchById } from './couches.ts';
 import { ITEM_INFO } from './items.ts';
+import { pocketLine, spendLine } from '../snack-words.ts';
+import { pocket, spend } from '../../snacks.ts';
 import type { KartInput } from './kart.ts';
 import { buildCouch, pose, type CouchModel } from './models.ts';
-import { createRace, results, stepFixed, TICK, type Difficulty, type Mode, type RaceState, type RacerSetup } from './race.ts';
+import { createRace, results, stepFixed, TICK, useSnacks, type Difficulty, type Mode, type RaceState, type RacerSetup } from './race.ts';
 import { buildWorld, type World } from './scene.ts';
 import { bounds, buildTrack, pointAt, project, type Track } from './track.ts';
 import { TRACKS, trackById } from './tracks-data.ts';
@@ -136,10 +139,9 @@ export function playCouchMobile(host: MiniHost, opts: { onClose?: () => void; fr
   root.addEventListener('pointerdown', unlock, true);
   window.addEventListener('keydown', unlock, true);
   ov.cleanup(() => { window.removeEventListener('keydown', unlock, true); sound.close(); });
-  const muteBtn = el('button', 'cm-mute', sound.muted() ? '🔇' : '🔊', root);
+  const muteBtn = el('button', 'cm-mute', '', root);
   muteBtn.type = 'button';
-  muteBtn.setAttribute('aria-label', 'Sound on or off');
-  muteBtn.addEventListener('click', () => { sound.setMuted(!sound.muted()); muteBtn.textContent = sound.muted() ? '🔇' : '🔊'; });
+  ov.cleanup(soundButton(muteBtn as HTMLButtonElement));
   let save: Save = loadSave(localStorage);
   const persist = (s: Save) => { save = s; writeSave(localStorage, s); };
 
@@ -279,6 +281,8 @@ export function playCouchMobile(host: MiniHost, opts: { onClose?: () => void; fr
     choose<Mode>([['race', '🏁 Race', '3 laps'], ['trial', '⏱️ Time Trial', 'beat your best'], ['party', '🎉 Party', 'power-ups everywhere']], save.mode, (v) => persist({ ...save, mode: v }), 'mode');
     choose<Difficulty>([['easy', '🌈 Easy', 'auto-go'], ['normal', '🔥 Normal', 'you steer & go']], save.difficulty, (v) => persist({ ...save, difficulty: v }), 'diff');
     el('p', '', save.mode === 'party' ? 'Item boxes are everywhere! Fire jelly, drop oil, zoom!' : save.mode === 'trial' ? 'No power-ups. Just you, the clock and your couch.' : 'Grab ? boxes for power-ups. Press Space or the ⭐ button!', right).style.cssText = 'margin:0;font-size:18px';
+    const have = save.mode === 'trial' ? [] : pocket();
+    if (have.length) el('p', '', pocketLine(have), right).style.cssText = 'margin:0;font-size:18px;font-weight:900;color:#ffd23f';
     const nav = el('div', 'cm-nav', '', ui);
     nav.appendChild(makeButton('◀ Garage', '', showGarage));
     const go = makeButton('GO! 🏁', 'pink', () => startRace());
@@ -314,6 +318,9 @@ export function playCouchMobile(host: MiniHost, opts: { onClose?: () => void; fr
       setups.push({ id: `ai${i}`, name: fr?.name || BOT_NAMES[i], human: false, couch, body, cushion: CUSHION_COLOURS[(i + 2) % CUSHION_COLOURS.length].id, stats: statsFor(couch, { engine: 0, tires: 0, boost: 0 }), skill: 0.97 + i * 0.012 });
     }
     const state: RaceState = createRace(track, { mode: save.mode, difficulty: save.difficulty, laps: 3, seed: (Date.now() & 0x7fffffff) | 1 }, setups);
+    const ate = save.mode === 'trial' ? [] : spend(); // snacks wait for a race that has power-ups
+    useSnacks(state, 'me', ate);
+    if (ate.length) toast(spendLine(ate));
 
     // world
     const world: World = buildWorld(track);

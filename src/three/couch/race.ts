@@ -4,6 +4,7 @@
  * send inputs/snapshots (decision 0014).
  */
 import { newBody, stepKart, speedOf, NO_INPUT, type KartBody, type KartInput, type KartStats } from './kart.ts';
+import type { Power } from '../../snacks.ts';
 import { hitKart, nextRand, rollItem, HAZARD_LIFE, HAZARD_RADIUS, SPLAT_LIFE, SPLAT_RADIUS, SPLAT_SPEED, type Hazard, type ItemKind, type Projectile } from './items.ts';
 import { pointAt, project, type Track } from './track.ts';
 import { RESPAWN_SECONDS, respawnPose } from './guidance.ts';
@@ -40,6 +41,8 @@ export type Racer = KartBody & {
   offTime: number;
   /** item button held last step, for edge detection */
   itemHeld: boolean;
+  /** Ate something that gives a zoom off the start line. */
+  quick?: boolean;
 };
 
 export type ItemBox = { id: number; s: number; lat: number; x: number; z: number; cool: number };
@@ -143,6 +146,15 @@ export function createRace(
     phase: 'countdown', countdown: COUNTDOWN, time: 0, rng: cfg.seed | 0, nextId: 1000,
     racers, boxes, hazards: [], projectiles: [], events: [], finishOrder: [], doneTimer: 0,
   };
+}
+
+/** Snacks from the river boat, for one racer, before the race starts (decision 0033). A Time Trial has no power-ups. */
+export function useSnacks(state: RaceState, id: string, powers: Power[]) {
+  const r = state.racers.find((q) => q.id === id);
+  if (!r || state.mode === 'trial' || state.phase !== 'countdown') return;
+  if (powers.includes('bubble')) r.shield = 600; // until something bumps you
+  if (powers.includes('zoom')) r.item = 'boost';
+  if (powers.includes('start')) r.quick = true;
 }
 
 /** Sort key: finished racers by finish time, then everyone else by distance driven. */
@@ -267,7 +279,10 @@ export function stepRace(state: RaceState, track: Track, inputs: Record<string, 
   state.events = [];
   if (state.phase === 'countdown') {
     state.countdown -= dt;
-    if (state.countdown <= 0) state.phase = 'racing';
+    if (state.countdown <= 0) {
+      state.phase = 'racing';
+      for (const r of state.racers) if (r.quick) { r.boost = r.stats.boostTime; state.events.push({ type: 'use', id: r.id, item: 'boost' }); }
+    }
   }
   const racing = state.phase !== 'countdown';
   if (racing) state.time += dt;

@@ -2,6 +2,8 @@ import { openOverlay } from '../minigames/overlay';
 import type { RoomKit } from './kit';
 import { floorButtons, floorLabel, type FloorButton } from '../floors';
 import { rideSeconds, rideSteps } from './lift-ride-math';
+import { calm } from '../../calm.ts';
+import { sound } from '../../sound/sound.ts';
 
 const CSS = `
 .lf-wrap{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px;text-align:center}
@@ -25,28 +27,6 @@ const CSS = `
 @keyframes lf-shake{0%,100%{transform:translate(0,0)}25%{transform:translate(3px,-2px)}75%{transform:translate(-3px,2px)}}
 `;
 let styled = false;
-
-/** A little two-note "ding" (silent when the browser has no audio yet). */
-function ding() {
-  try {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ac = new Ctx();
-    [880, 1320].forEach((f, i) => {
-      const o = ac.createOscillator();
-      const g = ac.createGain();
-      o.type = 'sine';
-      o.frequency.value = f;
-      const t = ac.currentTime + i * 0.18;
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
-      o.connect(g).connect(ac.destination);
-      o.start(t);
-      o.stop(t + 0.75);
-    });
-    setTimeout(() => void ac.close(), 1500);
-  } catch { /* no sound is fine */ }
-}
 
 /**
  * The lift's number panel. Tap a floor: the doors close, the lift shakes while the counter climbs,
@@ -101,7 +81,7 @@ export function openLiftPanel(kit: RoomKit): void {
     ov.root.classList.add('lf-closed');
     await wait(700); // doors close
     if (!alive) return;
-    ov.root.classList.add('lf-shake');
+    if (!calm.on()) ov.root.classList.add('lf-shake');
     const steps = rideSteps(from, target.floor);
     const each = (rideSeconds(from, target.floor) * 1000) / steps.length;
     for (const f of steps) {
@@ -110,7 +90,7 @@ export function openLiftPanel(kit: RoomKit): void {
       display.textContent = floorLabel(f);
     }
     try { kit.floors.go(target.floor); } catch (e) { console.error('lift: could not build the floor', e); }
-    ding();
+    sound.play('ding');
     ov.root.classList.remove('lf-shake');
     ov.root.classList.remove('lf-closed'); // doors open
     await wait(800);

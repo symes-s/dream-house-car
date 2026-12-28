@@ -1,6 +1,7 @@
 import type { Furnisher } from './kit';
 import { glossy } from '../style';
 import { floorLabel } from '../floors';
+import { slideMouth } from './river-slide';
 
 /**
  * A hallway between rooms on an upper floor (and the whole floor, when nothing is built there yet):
@@ -40,4 +41,5 @@ export const gallery: Furnisher = (kit) => {
   const small = kit.label('is down below!', 2.6);
   small.position.set(cx, 1.8, -w / 2 + 0.16);
   kit.group.add(small);
+  slideMouth(kit);
 };

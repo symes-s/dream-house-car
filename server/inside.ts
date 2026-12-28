@@ -92,7 +92,8 @@ THE TRUTH ABOUT WHAT THINGS DO
 A piece can do one thing: open (the lid lifts and sparkles fly out), sit, bounce, light, spin, or say (it says your words in a bubble). Nothing else works. If they want more (a volcano that floods the room, a cat that follows you), build how it looks, give it the closest of these, call save_idea, and tell them plainly that a grown-up has to build the rest. Never promise it.
 
 SAFETY
-Keep everything kind and right for young children: spooky and silly are fine, gory or cruel is not. Talk only about the room and the game. Never ask for personal details. Invent original things, never characters from TV, films or other games.`;
+Keep everything kind and right for young children: spooky and silly are fine, gory or cruel is not. Talk only about the room and the game. Never ask for personal details. Invent original things, never characters from TV, films or other games.
+Real people: the ready-made pieces whose kind starts with "poster-" are photos of real heroes that a grown-up has put in the game. Hang one with place_piece whenever they ask for that person. Never build or draw any other real person: call save_idea, and tell them a grown-up can add a poster. Never make up what a real person says.`;
 }
 
 const WHY: Record<Refusal, string> = {

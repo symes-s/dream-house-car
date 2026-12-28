@@ -48,6 +48,8 @@ const MOODS: Record<string, Mood> = {
   arcade: { wall: '#3d3278', stripe: '#7a68d8', pattern: 'stars', panel: '#2c2560', trim: '#5646a8', plank: '#2c2560', curtain: '#ff5fb0', lamp: '#b79aff', ceiling: '#292252', glow: 0.6 },
   // sea colours and wet tiles
   waterpark: { wall: '#a9e4ee', stripe: '#86d3e4', pattern: 'waves', panel: '#e9fbff', trim: '#ffffff', plank: '#c8f1f5', plank2: '#8edbe6', floor: 'checks', curtain: '#ffd23f', lamp: '#e8fbff', glow: 0.6, windows: [[-0.27, 1], [0.27, 1], [0.27, -1]] },
+  // a sunny afternoon at the pool
+  lazyRiver: { wall: '#bfe8f5', stripe: '#a5dcee', pattern: 'waves', panel: '#f3fcff', trim: '#ffffff', plank: '#ffe9c2', plank2: '#ffd99a', floor: 'checks', curtain: '#ff9f6e', lamp: '#fff3d6', glow: 0.8, windows: TWO },
   // bedtime
   bigBedroom: { wall: '#b9b4ec', stripe: '#fff3b0', pattern: 'stars', panel: '#ece8ff', trim: '#fbf8ff', plank: '#b27a55', curtain: '#6f63cf', lamp: '#ffcf94', ceiling: '#8f88d6', glow: 1.1, windows: [[0.2, -1], [0.13, 1]], lampAt: [-1.2, 2.2] },
   // a dressing room in a smart shop
@@ -79,8 +81,7 @@ function moodFromName(name: string): Mood {
 }
 export function moodOf(room: Room): Mood {
   const built = MOODS[realRoomKey(room.id, room.name) ?? ''];
-  if (built) return built;
-  const m = moodFromName(room.name), l = room.look;
+  const m = built ?? moodFromName(room.name), l = room.look; // colours chosen before the room was built for real still win
   if (!l) return m;
   // their own colours (the room sheet, decision 0022)
   return {
@@ -286,8 +287,9 @@ export class Batch {
 /**
  * Dress a room's bare walls and floor. The house has already built the blocks behind them.
  * `behind`/`ahead`: is there a doorway in the wall you come in through, and in the far one?
+ * `posters`: a window makes way for a poster hung over it (x from the middle of the room).
  */
-export function finishRoom(group: THREE.Object3D, m: Mood, cx: number, w: number, H: number, doorway: { behind: boolean; ahead: boolean }) {
+export function finishRoom(group: THREE.Object3D, m: Mood, cx: number, w: number, H: number, doorway: { behind: boolean; ahead: boolean }, posters: { x: number; near: boolean; half: number }[] = []) {
   const trim = glossy(m.trim, 'soft'), panel = glossy(m.panel, 'soft');
   const batch = new Batch();
   const box = batch.box.bind(batch);
@@ -345,7 +347,11 @@ export function finishRoom(group: THREE.Object3D, m: Mood, cx: number, w: number
   // windows: a narrow room has space for one on each wall that has any
   const narrow = w < 7.5;
   const spots = narrow ? [...new Set((m.windows ?? []).map(([, side]) => side))].map((side): Spot => [0, side]) : m.windows ?? [];
-  for (const [at, side] of spots) windowOn(group, batch, m, cx + at * w, side * (w / 2 - (m.ownWalls ?? 0)), side, m.ownWalls ? 1.7 : Math.min(2.2, w - 1.9));
+  const wide = m.ownWalls ? 1.7 : Math.min(2.2, w - 1.9);
+  for (const [at, side] of spots) {
+    if (posters.some((p) => p.near === side > 0 && Math.abs(p.x - at * w) < p.half + wide / 2 + 0.25)) continue;
+    windowOn(group, batch, m, cx + at * w, side * (w / 2 - (m.ownWalls ?? 0)), side, wide);
+  }
   batch.into(group);
   if (m.lampAt) hangingLamp(group, m, cx + m.lampAt[0], 2.95, m.lampAt[1], H);
 }

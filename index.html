@@ -44,6 +44,12 @@
       }
       #three-jump { display: none; z-index: 6; }
       #three-use.on { opacity: 1; pointer-events: auto; transform: translateX(-50%) scale(1); }
+      #three-pick { position: fixed; z-index: 6; left: 8px; right: 8px; bottom: 190px; display: flex; justify-content: center; gap: 12px; pointer-events: none; }
+      #three-pick button {
+        pointer-events: auto; min-height: 92px; min-width: 92px; max-width: 230px; touch-action: manipulation; cursor: pointer; color: #333;
+        font: 24px "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif; background: #ffe066; border: 3px solid #333; border-radius: 18px; padding: 8px 16px;
+      }
+      #three.paused #three-pick { display: none; }
       #three-pass {
         position: fixed; left: 50%; bottom: 120px; transform: translateX(-50%);
         display: none; gap: 10px; width: min(92vw, 460px); box-sizing: border-box;
@@ -63,11 +69,15 @@
       #three-pass button#three-pass-cancel { background: #fff; }
       #three-pass-msg { margin: 0; font-size: 20px; color: #b3261e; min-height: 1em; }
       #top-nav { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; }
-      #top-nav a {
+      .sound-btn { cursor: pointer; touch-action: manipulation; }
+      #three-sound { position: fixed; z-index: 6; top: 16px; left: 16px; width: 80px; height: 80px; font-size: 34px; background: #fffde8; border: 3px solid #333; border-radius: 14px; }
+      #three.paused #three-sound { display: none; } /* a desk or a minigame has its own top corner */
+      #top-nav a, #top-nav button {
         min-width: 80px; min-height: 80px; box-sizing: border-box; display: grid; place-items: center; padding: 0 22px;
         text-decoration: none; color: #333; font: 26px "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif;
         background: #fffdea; border: 3px solid #4a4560; border-radius: 22px 14px 24px 12px / 14px 24px 12px 22px; box-shadow: 3px 5px 0 rgba(50,35,90,.2);
       }
+      #top-nav .sound-btn { font-size: 34px; }
       #game-toast {
         position: fixed; left: 50%; top: 96px; transform: translate(-50%, -12px); z-index: 30;
         max-width: min(90vw, 720px); text-align: center; opacity: 0; pointer-events: none;
@@ -110,9 +120,10 @@
   </head>
   <body>
     <div id="game"></div>
-    <nav id="top-nav"><a href="/avatar">🧒 Me</a><a href="/studio">🎨 Studio</a></nav>
+    <nav id="top-nav"><a href="/avatar">🧒 Me</a><a href="/studio">🎨 Studio</a><button type="button" class="sound-btn">🔊</button></nav>
     <div id="three">
       <button id="three-exit">🚪 Back outside</button>
+      <button type="button" class="sound-btn" id="three-sound">🔊</button>
       <button id="three-use" aria-live="polite">✋ Use</button>
       <button id="three-jump" aria-label="Jump">⬆️</button>
       <form id="three-pass" autocomplete="off">

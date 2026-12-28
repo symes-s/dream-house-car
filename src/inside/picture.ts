@@ -104,7 +104,7 @@ export function drawOnPaper(ctx: CanvasRenderingContext2D, piece: Piece, k: numb
 
 /** At an angle, filling a square of `size` pixels from the canvas origin. */
 function drawSide(ctx: CanvasRenderingContext2D, piece: Piece, size: number) {
-  const up = 0.42, turn = -30, flat = ([x, y, z]: P3): P2 => [x, -y * Math.cos(up) + z * Math.sin(up)];
+  const up = 0.42, turn = kindOf(piece)?.wall ? 0 : -30 /* a picture faces you */, flat = ([x, y, z]: P3): P2 => [x, -y * Math.cos(up) + z * Math.sin(up)];
   const all = partsOf(piece).flatMap((part) => pointsOf(part).map((q) => flat(tip(q, { ry: turn }))));
   const x0 = Math.min(...all.map((p) => p[0])), x1 = Math.max(...all.map((p) => p[0])), y0 = Math.min(...all.map((p) => p[1])), y1 = Math.max(...all.map((p) => p[1]));
   const k = (size * 0.86) / Math.max(x1 - x0, y1 - y0, 0.6);

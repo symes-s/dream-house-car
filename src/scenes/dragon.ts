@@ -9,7 +9,8 @@ import { placed } from '../level';
 import { isBop } from '../paths';
 import { GROUND_TOP } from '../physics';
 import { PaperNote } from '../art/paper';
-import type { Lively } from './lively';
+import { sound } from '../sound/sound';
+import { FRIEND, type By, type Lively } from './lively';
 
 export type DragonEvents = {
   /** You jumped on its head: tell friends which heart is gone. */
@@ -17,7 +18,7 @@ export type DragonEvents = {
   scorched(): void;
   shoved(dir: 1 | -1): void;
   say(msg: string): void;
-  won(byYou: boolean): void;
+  won(by: By): void;
 };
 
 export class Dragon {
@@ -68,6 +69,8 @@ export class Dragon {
       this.mood = now.mood;
       this.dizzy = false;
       if (now.mood === 'puff') this.dir = this.player.x < now.x ? -1 : 1; // it takes aim, then sticks to it: time to move
+      if (now.mood === 'puff' && this.close()) sound.play('dragonPuff');
+      if (now.mood === 'fire' && this.close()) sound.play('dragonFire');
       if (now.mood === 'tired' && this.close()) this.say('😮‍💨 It ran out of puff! Jump on its head!');
     }
     if (now.mood === 'stroll') this.dir = now.dir;
@@ -105,23 +108,32 @@ export class Dragon {
       if (this.mood !== 'tired') return void this.say('💨 Not yet! Wait until it runs out of puff.');
       const heart = [0, 1, 2].find((i) => !this.lost.has(i))!;
       this.on.bopped(heart);
-      this.loseHeart(heart, true);
+      this.loseHeart(heart, 'me');
     } else if (pb.velocity.y >= 0 || pb.bottom > b.top + b.height * 0.6) this.on.shoved(p.x < this.sprite.x ? -1 : 1);
   }
 
   /** Also called when a friend did it, and to catch up on a level friends are already playing. */
-  loseHeart(i: number, byYou: boolean) {
+  loseHeart(i: number, by: By) {
     if (this.friendly || this.lost.has(i) || i < 0 || i >= DRAGON_HEARTS) return;
     this.lost.add(i);
     const left = DRAGON_HEARTS - this.lost.size;
     this.dizzy = true;
-    this.lively.burst(this.sprite.x, GROUND_TOP - 170);
+    const heard = by === 'me' || (by === 'friend' && this.close());
+    if (heard) {
+      sound.play('dragonBop', { volume: by === 'me' ? 1 : FRIEND });
+      this.lively.burst(this.sprite.x, GROUND_TOP - 170);
+      this.lively.ring(this.sprite.x, GROUND_TOP - 170);
+    }
     this.hearts.forEach((h, k) => h.setTexture(k < left ? 'heart' : 'heart-empty'));
     this.sayAt = 0; // good news never waits its turn
     if (left) this.say(left === 1 ? '⭐ Bop! Just one more!' : '⭐ Bop! Two more!');
     else {
       this.befriend();
-      this.on.won(byYou);
+      if (heard) {
+        sound.play('dragonFriend', { volume: by === 'me' ? 1 : FRIEND });
+        this.lively.drift(this.sprite.x, GROUND_TOP - 200, 'heart', 12);
+      }
+      this.on.won(by);
     }
   }
 

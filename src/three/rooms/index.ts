@@ -8,6 +8,7 @@ import { iceCreamShop } from './ice-cream-shop';
 import { chocolatePalace } from './chocolate-palace';
 import { doodleMake } from './doodle-make';
 import { couchMobile } from './couch-mobile';
+import { lazyRiver } from './lazy-river';
 import { blueprint } from './blueprint';
 import { lift } from './lift';
 import { hall, gallery } from './hall';
@@ -17,11 +18,11 @@ import { REAL_ROOMS } from '../../rooms-known';
  *  can use the same one to tell her honestly what is built and what is only written down. */
 const byKey: Record<string, Furnisher> = {
   gallery, arcade, waterpark, kidsLounge, bigBedroom, iceCreamShop,
-  chocolatePalace, doodleMake, couchMobile, blueprint, lift, hall,
+  chocolatePalace, doodleMake, couchMobile, lazyRiver, blueprint, lift, hall,
 };
 const furnishers: [RegExp, Furnisher][] = REAL_ROOMS.map(([re, key]) => [re, byKey[key]]);
 
 export const furnisherFor = (room: Room): Furnisher | undefined =>
   furnishers.find(([re]) => re.test(room.id ?? '') || re.test(room.name))?.[1];
 
-export type { Furnisher, RoomKit, Use } from './kit';
+export type { Floating, Furnisher, RoomKit, Use } from './kit';

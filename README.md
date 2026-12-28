@@ -18,6 +18,9 @@ content/
   art.ts            your own drawings, or overrides of the built-in art
   studio.ts         what Doodle should know about YOUR game
   forge.ts          flavour for the nightly level generator
+  snacks.ts         the snack boat on the Lazy River
+  sounds.ts         your own noises
+  posters.ts        photos of real heroes, added by a grown-up
 public/drawings/    photos of real drawings (drawings.json lists them)
 ```
 
@@ -30,12 +33,15 @@ public/drawings/    photos of real drawings (drawings.json lists them)
 - **Playing together**: per-level live multiplayer (Colyseus); friends show up with their own look.
 - **Avatars** at `/avatar`: hundreds of looks, a 3D model and a stick figure drawn from the same choice.
 - **Inside the house** (3D, first person, touch or mouse): furnished rooms, **floors and a lift**, tall rooms, and the car drawn from your plan.
-- **Built-in room types**: when a plan room's name matches, it is furnished for real instead of getting generic props: Arcade, Waterpark, Kids Lounge, Big Bedroom, Ice Cream Shop, Chocolate Palace, Doodle Make (a dressing room with a slow search), Couch Mobile, plus the Lift and Hall. Ask Doodle for one, or rename a starter room.
+- **Built-in room types**: when a plan room's name matches, it is furnished for real instead of getting generic props: Arcade, Waterpark, Kids Lounge, Big Bedroom, Ice Cream Shop, Chocolate Palace, Doodle Make (a dressing room with a slow search), Couch Mobile, Lazy River (float in a tube, with a slide and a snack boat), plus the Lift and Hall. Ask Doodle for one, or rename a starter room.
 - **Couch Mobile**: a 3D couch go-kart race room where the avatar drives (`/play?couch=1`, `npm run add-room -- couch-mobile`).
 - **Passes and admin**: a QR pass per player, a `/admin` page for grown-ups, a camera sign-in page.
 - **The grown-ups' inbox**: what Doodle cannot build lands at `/admin/requests`, sorted by a helper. Answer it and Doodle tells the kids; a yes gives a brief for `/build-request` in Claude Code.
 - **A house for every family**: a public front page where scrolling drives the car (`/welcome`), invited parents make an account and print their children's cards (`/parents`), and families visit each other by invitation. You invite the families at `/admin/families`. `/privacy` says what the game keeps.
+- **Sounds** with one mute button, and a **Calm** switch for less shaking and flashing.
 - Works with **touch** on an iPad as well as the keyboard.
+
+New in each version, and how to update: [CHANGELOG.md](CHANGELOG.md).
 
 ## Run it
 

@@ -7,6 +7,8 @@
  * races headlessly with a scripted player.
  */
 
+import type { Power } from '../../snacks.ts';
+
 export const TRACK = 4400; // metres-ish to the finish line
 export const CARZ = 4.5; // where the player's car sits in front of the camera
 export const LANES = [-0.62, 0, 0.62];
@@ -179,6 +181,8 @@ export type RaceState = {
   loopCheers: number;
   rivals: RivalState[];
   rand: () => number;
+  /** Snacks from the river boat (decision 0033). The bubble is taken out when it pops. */
+  snacks: Power[];
   /** Set when the player crosses the line. */
   result?: { win: boolean; place: number; time: number };
 };
@@ -186,13 +190,14 @@ export type RaceState = {
 export type RaceEvent =
   | { type: 'go' }
   | { type: 'crash'; thing: Thing; soft: boolean }
+  | { type: 'saved'; thing: Thing }
   | { type: 'pad' }
   | { type: 'star' }
   | { type: 'loop' }
   | { type: 'rivalFirst'; rival: RivalProfile }
   | { type: 'finish'; win: boolean; place: number };
 
-export function createRace(difficulty: Difficulty, seed: number, things: Thing[] = buildTrack()): RaceState {
+export function createRace(difficulty: Difficulty, seed: number, things: Thing[] = buildTrack(), snacks: Power[] = []): RaceState {
   const rand = rng(seed);
   const spec = SPECS[difficulty];
   for (const th of things) {
@@ -211,8 +216,8 @@ export function createRace(difficulty: Difficulty, seed: number, things: Thing[]
   }));
   return {
     difficulty, spec, things, phase: 'count', t: 0, countT: 3.4, raceT: 0,
-    pos: 0, v: 0, carX: 0, steerV: 0, energy: 0.6, padT: 0, inv: 0, stall: 0, stallCap: 0,
-    stars: 0, crashes: 0, loopIdx: -1, loopCheers: -1, rivals, rand,
+    pos: 0, v: 0, carX: 0, steerV: 0, energy: snacks.includes('zoom') ? 1 : 0.6, padT: 0, inv: 0, stall: 0, stallCap: 0,
+    stars: 0, crashes: 0, loopIdx: -1, loopCheers: -1, rivals, rand, snacks: [...snacks],
   };
 }
 
@@ -233,6 +238,7 @@ export function stepRace(s: RaceState, input: Input, dt: number): RaceEvent[] {
     s.countT -= dt;
     if (s.countT <= 0) {
       s.phase = 'race';
+      if (s.snacks.includes('start')) { s.padT = 2; s.v = 60; } // whoosh, straight off the line
       ev.push({ type: 'go' });
     }
   }
@@ -258,7 +264,7 @@ export function stepRace(s: RaceState, input: Input, dt: number): RaceEvent[] {
     s.energy = Math.max(0, s.energy - 0.42 * dt);
     targetV = BOOST;
   } else if (racing) {
-    s.energy = Math.min(1, s.energy + 0.06 * dt);
+    s.energy = Math.min(1, s.energy + (s.snacks.includes('zoom') ? 0.12 : 0.06) * dt);
   }
   if (s.padT > 0) {
     s.padT -= dt;
@@ -301,6 +307,11 @@ export function stepRace(s: RaceState, input: Input, dt: number): RaceEvent[] {
       s.stars++;
       s.energy = Math.min(1, s.energy + 0.2);
       ev.push({ type: 'star' });
+    } else if (s.inv <= 0 && s.snacks.includes('bubble')) {
+      s.snacks = s.snacks.filter((p) => p !== 'bubble');
+      s.inv = 1.5;
+      th.gone = th.kind === 'cone';
+      ev.push({ type: 'saved', thing: th });
     } else if (s.inv <= 0) {
       const c = crashPenalty(th.kind, s.spec);
       th.gone = th.kind === 'cone';

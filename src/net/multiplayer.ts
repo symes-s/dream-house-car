@@ -16,9 +16,9 @@ export type Handlers = {
   friendMoved(id: string, f: Friend): void;
   friendLeft(id: string): void;
   /** A shared thing happened on some level (key "level:index"). The scene ignores other levels. */
-  starGone(level: number, i: number): void;
-  critterBopped(level: number, i: number): void;
-  doorOpened(level: number, i: number): void;
+  starGone(level: number, i: number, before: boolean): void;
+  critterBopped(level: number, i: number, before: boolean): void;
+  doorOpened(level: number, i: number, before: boolean): void;
   designChanged(): void;
 };
 
@@ -59,15 +59,18 @@ export class Multiplayer {
         cb.onChange(p, () => this.on.friendMoved(id, plain(p)));
       });
       cb.onRemove('players', (_p: NetPlayer, id: string) => this.on.friendLeft(id));
-      const watch = (name: 'stars' | 'bops' | 'doors', set: Set<string>, fire: (level: number, i: number) => void) =>
+      // the first thing the server sends is everything that already happened: no fuss about that
+      let before = true;
+      room.onStateChange.once(() => { before = false; });
+      const watch = (name: 'stars' | 'bops' | 'doors', set: Set<string>, fire: (level: number, i: number, before: boolean) => void) =>
         cb.onAdd(name, (_v: boolean, key: string) => {
           set.add(key);
           const k = parseThingKey(key);
-          if (k) fire(k.level, k.i);
+          if (k) fire(k.level, k.i, before);
         });
-      watch('stars', this.gone.stars, (l, i) => this.on.starGone(l, i));
-      watch('bops', this.gone.bops, (l, i) => this.on.critterBopped(l, i));
-      watch('doors', this.gone.doors, (l, i) => this.on.doorOpened(l, i));
+      watch('stars', this.gone.stars, (l, i, b) => this.on.starGone(l, i, b));
+      watch('bops', this.gone.bops, (l, i, b) => this.on.critterBopped(l, i, b));
+      watch('doors', this.gone.doors, (l, i, b) => this.on.doorOpened(l, i, b));
       room.onMessage('design', () => this.on.designChanged());
       room.onLeave(() => (this.room = undefined));
     } catch (e) {

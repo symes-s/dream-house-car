@@ -5,10 +5,12 @@ import { PointerLockControls } from 'three/addons/controls/PointerLockControls.j
 import { config, type Room } from '../game-config';
 import { makeCanvas, pen } from '../art/sketch';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { furnisherFor, type RoomKit, type Use } from './rooms';
+import { furnisherFor, type Floating, type RoomKit, type Use } from './rooms';
 import { LIFT_WIDTH, layoutFloor, liftX, parseFloor, roomHeight } from './floors';
 import { keepOutOfWalls, roomsInSight } from './walls';
 import { furnishPieces } from './rooms/pieces3d';
+import { footprint, kindOf } from '../inside/pieces.ts';
+import { insideOf, snap } from '../inside/rules.ts';
 import { LOBBY, finishRoom, groundShadow, moodOf } from './finish';
 import { cssColor, glossy, roundedBox } from './style';
 import { buildAvatar3D, disposeAvatar3D } from '../avatar/avatar3d';
@@ -58,6 +60,8 @@ export class Inside3D {
   private liftNow = 0;
   /** Being carried along a slide. */
   private riding?: { path: THREE.Vector3[]; t: number; seconds: number; done?: () => void };
+  /** Being carried by a river, for as long as you like. */
+  private floating?: Floating;
   /** A minigame has the screen: no walking, looking or using. */
   private paused = false;
   private sun?: THREE.DirectionalLight;
@@ -126,6 +130,7 @@ export class Inside3D {
       this.setRooms(this.ready); // rooms assigned before the house was built still get their doorway
     } else if (this.floor !== 0) {
       this.floor = 0;
+      this.riding = undefined; // you left half-way down a slide
       this.setRooms(this.ready); // a new visit starts on G
     }
     this.host.classList.add('active');
@@ -163,6 +168,8 @@ export class Inside3D {
     }
     if (e.code === 'KeyQ') return this.exit();
     if (e.code === 'KeyE') return this.useNearest();
+    const pick = /^(?:Digit|Numpad)([1-3])$/.exec(e.code);
+    if (pick && this.choices[+pick[1] - 1]) return this.choices[+pick[1] - 1].run();
     if (e.code === 'Space') { e.preventDefault(); this.wantJump = true; return; }
     this.keys.add(e.code);
   };
@@ -176,6 +183,26 @@ export class Inside3D {
     it.run();
     this.nearUse = undefined;
     this.useEl?.classList.remove('on');
+  }
+
+  private choices: { label: string; run: () => void }[] = [];
+  private pickEl?: HTMLElement;
+  /** Big buttons to pick from. Number keys work too, because the mouse is busy looking round. */
+  private choose(options: { label: string; run: () => void }[] = []) {
+    this.choices = options.slice(0, 3);
+    if (!this.pickEl) {
+      if (!options.length) return;
+      this.pickEl = document.createElement('div');
+      this.pickEl.id = 'three-pick';
+      this.host.append(this.pickEl);
+    }
+    this.pickEl.replaceChildren(...this.choices.map((c, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = this.touchDevice ? c.label : `${i + 1}: ${c.label}`;
+      b.addEventListener('click', () => { if (!this.paused && !this.dialogOpen) c.run(); });
+      return b;
+    }));
   }
 
   private pending?: (typeof this.interactables)[number];
@@ -228,6 +255,7 @@ export class Inside3D {
     try { this.controls?.unlock(); } catch { document.exitPointerLock?.(); }
     this.host.classList.remove('active');
     this.useEl?.classList.remove('on');
+    this.choose();
     this.closePassword();
     this.keys.clear();
     this.touchControls?.reset();
@@ -387,6 +415,7 @@ export class Inside3D {
   goToFloor(n: number) {
     if (parseFloor(n) === undefined) return; // not a real floor (0-9): stay where you are
     this.floor = n;
+    this.riding = undefined;
     this.setRooms(this.ready);
     this.camera.position.x = liftX(this.ready) + LIFT_WIDTH / 2;
     this.camera.position.z = 0;
@@ -399,6 +428,12 @@ export class Inside3D {
     // the house can change around you (a friend at the blueprint desk): stay in the room you are in
     const was = this.spans.find((s) => this.camera.position.x >= s.x0 && this.camera.position.x < s.x1);
     const wasFloor = this.builtFloor;
+    if (this.floating) { // the river you were on is gone: stand beside it
+      this.camera.position.x = this.floating.out.x;
+      this.camera.position.z = this.floating.out.z;
+      this.floating = undefined;
+    }
+    this.choose();
     this.builtFloor = this.floor;
     this.ready = rooms;
     this.shadowAge = 1; // new rooms: redraw the shadows on the next frame
@@ -443,7 +478,8 @@ export class Inside3D {
       add(w, H, 0.2, cx, 0, w / 2, wallMat);
 
       const last = index === laidOut.length - 1;
-      finishRoom(here, mood, cx, w, H, { behind: true, ahead: !last });
+      const posters = insideOf(room).pieces.filter((p) => kindOf(p)?.photo).map((p) => { const q = snap(p, w), f = footprint(q); return { x: q.x, near: q.z > 0, half: (f.x1 - f.x0) / 2 }; });
+      finishRoom(here, mood, cx, w, H, { behind: true, ahead: !last }, posters);
       const furnish = furnisherFor(room);
       if (!furnish && !room.inside) add(w * 0.55, 0.03, w * 0.55, cx, 0.03, 0, this.tex(this.hue(room.name + ' rug', 0.55), 'solid')); // until somebody lays it out
 
@@ -528,8 +564,8 @@ export class Inside3D {
   /** The toolbox a room furnisher builds with (see rooms/kit.ts). */
   private kit(room: RoomKit['room'], cx: number, w: number, group: THREE.Group): Omit<RoomKit, 'doorwayAhead'> {
     return {
-      room, cx, w, group, host: this.host,
-      friends: () => [...this.friends.values()].filter((f) => f.here).map((f) => ({ name: f.name, avatar: f.avatar })),
+      room, cx, w, group, host: this.host, raised: [],
+      friends: () => [...this.friends.values()].filter((f) => f.here).map((f) => ({ name: f.name, avatar: f.avatar, at: f.model.position })),
       floors: { rooms: this.ready, current: this.floor, go: (f) => this.goToFloor(f) },
       box: (bw, bh, bd, bx, by, bz, m) => {
         const mesh = new THREE.Mesh(roundedBox(bw, bh, bd), m);
@@ -544,7 +580,17 @@ export class Inside3D {
       frame: (fn) => this.frameFns.push(fn),
       toast: (msg) => this.toast(msg),
       lift: (h) => { this.liftTarget = h; },
-      ride: (path, seconds, done) => { this.riding = { path, t: 0, seconds, done }; this.keys.clear(); },
+      ride: (path, seconds, done) => { this.riding = { path, t: 0, seconds, done }; this.camera.position.copy(path[0]); this.keys.clear(); },
+      float: (f) => {
+        if (!group.parent) { // this room has been rebuilt since: stand beside the water
+          if (f) { this.camera.position.x = f.out.x; this.camera.position.z = f.out.z; }
+          return;
+        }
+        this.floating = f;
+        this.hop = this.vy = this.liftNow = this.liftTarget = 0;
+        this.wantJump = false;
+      },
+      choose: (options) => { if (group.parent) this.choose(options); },
       solid: (sx, sz, sw, sd, shadow = true) => {
         this.solids.push({ x: sx, z: sz, w: sw, d: sd });
         if (shadow) groundShadow(group, sx, sz, sw, sd, 0.062);
@@ -704,6 +750,15 @@ export class Inside3D {
         this.liftNow = Math.max(0, p.y - 1.6);
         r.done?.();
       }
+    } else if (this.floating) {
+      // On the river: it carries you, and you push whichever way you are looking.
+      const k = this.keys, on = (...c: string[]) => (c.some((q) => k.has(q)) ? 1 : 0), go = !this.paused && !this.dialogOpen;
+      const fwd = go ? on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown') - this.touchMove.y : 0;
+      const side = go ? on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft') + this.touchMove.x : 0;
+      const yaw = this.look.setFromQuaternion(this.camera.quaternion).y, much = Math.max(1, Math.hypot(fwd, side));
+      const at = this.floating.step(dt, { x: (-Math.sin(yaw) * fwd + Math.cos(yaw) * side) / much, z: (-Math.cos(yaw) * fwd - Math.sin(yaw) * side) / much }, go && this.wantJump);
+      this.wantJump = false;
+      p.set(at.x, at.y, at.z);
     } else if (!this.paused) {
       const speed = 4 * dt;
       const k = this.keys;
@@ -755,6 +810,7 @@ export class Inside3D {
     let best = Infinity;
     if (!this.paused && !this.riding && !this.dialogOpen) {
       for (const it of this.interactables) {
+        if (!!it.afloat !== !!this.floating) continue;
         const d = Math.hypot(p.x - it.x, p.z - it.z);
         if (d < (it.reach ?? 2.6) && d < best) { best = d; near = it; }
       }

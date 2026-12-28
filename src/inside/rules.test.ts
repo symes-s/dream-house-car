@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import type { Room } from '../game-config.ts';
 import { roomWidth } from '../three/floors.ts';
 import { FIXED } from './fixed.ts';
+import { existsSync, readFileSync } from 'node:fs';
+import { posters } from '../../content/posters.ts';
 import { KINDS, PARCEL, footprint, guessKind, kindOf, pointsOf, type Piece } from './pieces.ts';
 import { MAX_PIECES, applyInside, applyOne, blockOf, cleanPiece, describeInside, fixedOf, freeSpot, insideOf, isSolid, parseInside, restsAt, wayIsClear, type InEdit, type Inner } from './rules.ts';
 
@@ -11,6 +13,17 @@ const piece = (kind: string, x: number, z: number, more: Partial<Piece> = {}): P
 const empty: Inner = { pieces: [], away: [], look: {} };
 const put = (p: Piece): InEdit => ({ t: 'put', piece: p });
 const den = room('den', { inside: [] });
+
+test('a hero poster hangs on the wall, is found by its name, and says who took the photo', () => {
+  assert.equal(guessKind('a robot poster'), guessKind('robot'));
+  for (const [id, p] of Object.entries(posters)) {
+    assert.equal(guessKind(`a photo of ${p.name}`), `poster-${id}`);
+    const k = KINDS[`poster-${id}`], file = new URL(`../../public${p.image}`, import.meta.url);
+    assert.ok(k.wall && k.photo && existsSync(file) && p.credit, id);
+    assert.ok(readFileSync(new URL('../../public/posters/CREDITS.md', import.meta.url), 'utf8').includes(p.image.split('/').pop()!));
+    assert.ok(cleanPiece({ id: 'a', kind: `poster-${id}`, x: 1, z: 1 }));
+  }
+});
 
 test('every ready-made piece is sensible: it stands on the floor, fits a small room and its words find it', () => {
   for (const [key, k] of [...Object.entries(KINDS), ['parcel', PARCEL] as const]) {

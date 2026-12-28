@@ -23,6 +23,7 @@
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { pipeline } from 'node:stream';
 import { getGameServer } from './game-server.ts';
 import { CarRoom } from './car-room.ts';
 import { handleStudio, designResponse, send, setOnDesignChange, initBuilds, setPromptExtra, DRAWINGS_DIR, SESSIONS_DIR } from './studio.ts';
@@ -94,7 +95,7 @@ function serveFile(res: ServerResponse, base: string, rel: string, cache: string
     'Content-Length': stat.size,
     'Cache-Control': cache,
   });
-  fs.createReadStream(file).pipe(res);
+  pipeline(fs.createReadStream(file), res, () => {}); // closes the file when the visitor leaves halfway (.pipe does not)
   return true;
 }
 
@@ -124,9 +125,18 @@ setOnDesignChange(() => CarRoom.notifyDesignChange());
 initBuilds();
 setPromptExtra(content.promptExtra); // rooms left mid-build (or never built) get finished
 
-const server = http.createServer(async (req, res) => {
+const server = http.createServer((req, res) => {
+  // Nothing a visitor sends may stop the server: an error nobody catches would (decision 0037).
+  answer(req, res).catch((e) => {
+    console.warn(`[dreamhouse] ${(e as Error).message}`);
+    if (!res.headersSent) html(res, 500, page('Oops', '<p>Something went wrong.</p>')); else res.end();
+  });
+});
+
+async function answer(req: IncomingMessage, res: ServerResponse) {
   securityHeaders(req, res);
-  const url = new URL(req.url ?? '/', 'http://local');
+  const url = URL.parse(req.url ?? '/', 'http://local');
+  if (!url) return html(res, 400, page('Hmm', '<p>That is not an address.</p>')); // "//", say
   const p = url.pathname;
 
   if (p === '/healthz') return void res.end('ok');
@@ -158,7 +168,7 @@ const server = http.createServer(async (req, res) => {
   if (p === '/houses') return parentPages.houses(req, res, url, pass);
   if (['/play', '/studio'].includes(p) && parentPages.mustPick(req, pass)) return void res.writeHead(302, { Location: '/houses', 'Cache-Control': 'no-store' }).end();
   return inHouse(house, () => gameRoutes(req, res, p));
-});
+}
 
 /** Everything behind the card. Runs inside the player's house: all files read and written are that house's. */
 function gameRoutes(req: IncomingMessage, res: ServerResponse, p: string) {

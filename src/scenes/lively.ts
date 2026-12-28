@@ -3,7 +3,15 @@
  * shadow; the air has petals or fireflies in it. Only looks: nothing here changes where you are or what you can reach.
  */
 import Phaser from 'phaser';
+import { FONT } from '../art/paper';
+import { some } from '../calm';
+import { sound } from '../sound/sound';
 import { isCave, type Look } from '../theme';
+
+/** Who did it: you, a friend just now, or somebody before you got here. */
+export type By = 'me' | 'friend' | 'before';
+/** How loud a friend's sounds are. */
+export const FRIEND = 1 / 3;
 
 export class Lively {
   private scene: Phaser.Scene;
@@ -37,8 +45,25 @@ export class Lively {
   }
 
   /** A burst of little stars. */
-  burst(x: number, y: number) { this.pop.explode(7, x, y); }
-  puff(x: number, y: number, n = 5) { this.dust.explode(n, x, y); }
+  burst(x: number, y: number) { this.pop.explode(some(7), x, y); }
+  /** A ring that grows and fades. Drawn over things, and nothing can bump into it. */
+  ring(x: number, y: number, color = 0xff8a1f) {
+    const r = this.scene.add.image(x, y, 'ring').setTint(color).setScale(0.45).setDepth(2);
+    this.scene.tweens.add({ targets: r, scale: 1.5, alpha: 0, duration: 420, ease: 'Quad.easeOut', onComplete: () => r.destroy() });
+  }
+  /** A little word that floats up and is gone, like +1. */
+  word(x: number, y: number, text: string) {
+    const t = this.scene.add.text(x, y, text, { fontFamily: FONT, fontSize: '30px', color: '#333', stroke: '#fffde8', strokeThickness: 6 }).setOrigin(0.5).setDepth(8);
+    this.scene.tweens.add({ targets: t, y: y - 48, alpha: 0, duration: 700, ease: 'Quad.easeOut', onComplete: () => t.destroy() });
+  }
+  puff(x: number, y: number, n = 5) { this.dust.explode(some(n), x, y); }
+  /** Something drifts out and away: feathers down, hearts up. */
+  drift(x: number, y: number, what: 'feather' | 'heart', n = 8) {
+    const up = what === 'heart';
+    const p = this.scene.add.particles(x, y, what, { emitting: false, lifespan: 1300, speedX: { min: -130, max: 130 }, speedY: up ? { min: -210, max: -90 } : { min: -150, max: -20 }, gravityY: up ? -20 : 170, rotate: up ? 0 : { min: 0, max: 360 }, scale: { start: up ? 0.7 : 1.1, end: up ? 0.3 : 0.7 }, alpha: { start: 1, end: 0 } }).setDepth(2);
+    p.explode(some(n));
+    this.scene.time.delayedCall(1500, () => p.destroy());
+  }
 
   update(dt: number, walking: boolean) {
     const body = this.who.body as Phaser.Physics.Arcade.Body;
@@ -47,6 +72,7 @@ export class Lively {
     if (down && !this.wasDown && this.fall > 160) {
       this.speed = -Math.min(5.5, this.fall / 130);
       this.puff(feet.x, feet.y - 4, this.fall > 500 ? 8 : 4);
+      if (this.fall > 800) sound.play('land'); // an ordinary jump lands softly
     }
     if (!down && this.wasDown && body.velocity.y < -100) { this.speed = 4; this.puff(feet.x, feet.y - 4, 3); }
     this.wasDown = down;

@@ -18,6 +18,14 @@ export type Use = {
   keep?: boolean;
   /** How close you need to be, in metres (default 2.6). */
   reach?: number;
+  /** Only while floating. Without it, only while on your feet. */
+  afloat?: boolean;
+};
+
+export type Floating = {
+  /** Where your eyes are now. `wish` is which way you push, as if walking (at most 1 long); `jump`: you pressed jump. */
+  step(dt: number, wish: { x: number; z: number }, jump: boolean): { x: number; y: number; z: number };
+  out: { x: number; z: number };
 };
 
 export type RoomKit = {
@@ -48,14 +56,23 @@ export type RoomKit = {
   lift(height: number): void;
   /** Carry the player along a path (a slide), ignoring input, then call done. */
   ride(path: THREE.Vector3[], seconds: number, done?: () => void): void;
+  /**
+   * Let something carry you for as long as it likes (a tube on a river), while you look about. Pass nothing to stop.
+   * `out` is where to stand if the house is rebuilt meanwhile.
+   */
+  float(f?: Floating): void;
+  /** Up to three big buttons (or the keys 1, 2, 3) to pick from while you carry on. Pass nothing to take them away. */
+  choose(options?: { label: string; run: () => void }[]): void;
   /** Stop walking/looking so a DOM minigame can take the screen. Call the returned fn to come back. */
   pause(): () => void;
   /** Friends who are inside the house with you right now (their avatars and names). */
-  friends?: () => { name: string; avatar: Avatar }[];
+  friends?: () => { name: string; avatar: Avatar; /** where their feet are */ at: THREE.Vector3 }[];
   /** Where DOM overlays go (the #three element, above the 3D canvas). */
   host: HTMLElement;
   /** A walk-blocker: you can't walk through this footprint (centre x,z and size). It gets a soft shadow unless you say no. */
   solid(x: number, z: number, w: number, d: number, shadow?: boolean): void;
+  /** Higher ground (an island): what players put there stands on top of it, not in it. */
+  raised: { x: number; z: number; w: number; d: number; y: number }[];
   /** Is there a doorway in the middle of the far wall (x = cx + w/2)? Keep it clear: rooms can be moved about. */
   doorwayAhead: boolean;
   /**

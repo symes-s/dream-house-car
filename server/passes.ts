@@ -210,16 +210,15 @@ export function clientIp(req: IncomingMessage) {
 export function makeLimiter(max: number, windowMs: number) {
   const attempts = new Map<string, { n: number; until: number }>();
   return {
-    /** Count one try; true when the caller has gone over the limit. */
-    tooMany(req: IncomingMessage) {
-      const ip = clientIp(req);
+    /** Count one try; true when the caller has gone over the limit. Counted per visitor, or per `key` (an account, say). */
+    tooMany(req: IncomingMessage, key = clientIp(req)) {
       const now = Date.now();
       if (attempts.size > 2000) for (const [k, v] of attempts) if (v.until < now) attempts.delete(k);
-      const a = attempts.get(ip);
-      if (!a || a.until < now) { attempts.set(ip, { n: 1, until: now + windowMs }); return false; }
+      const a = attempts.get(key);
+      if (!a || a.until < now) { attempts.set(key, { n: 1, until: now + windowMs }); return false; }
       return ++a.n > max;
     },
-    clear(req: IncomingMessage) { attempts.delete(clientIp(req)); },
+    clear(req: IncomingMessage, key = clientIp(req)) { attempts.delete(key); },
   };
 }
 

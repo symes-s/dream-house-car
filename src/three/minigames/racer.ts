@@ -1,4 +1,7 @@
 import { holdable, makeButton, openOverlay, type MiniHost } from './overlay';
+import { pocket, spend } from '../../snacks.ts';
+import { pocketLine } from '../snack-words.ts';
+import { calm } from '../../calm.ts';
 import {
   TRACK, LOOPS, CARZ, clamp, ease, buildTrack, createRace, stepRace, loadSave, writeSave, recordResult, SPECS, DIFFICULTIES, RIVALS,
   type Difficulty, type RaceState, type RacerSave, type Thing,
@@ -188,12 +191,14 @@ export function playRacer(kit: MiniHost, opts: { onWin: () => void }) {
   };
 
   function resetRace() {
-    S = createRace(save.difficulty, (Math.random() * 1e9) | 0, things);
+    const ate = spend();
+    S = createRace(save.difficulty, (Math.random() * 1e9) | 0, things, ate);
     shake = 0; flash = 0; endTimer = -1; endShown = false; winPending = false;
     particles.length = 0;
     cover?.remove();
     cover = undefined;
     sync();
+    if (ate.length) { say('SNACK POWER!', '#ffd23f'); popup.t = 2.6; }
   }
   const startRace = () => resetRace();
 
@@ -236,6 +241,8 @@ export function playRacer(kit: MiniHost, opts: { onWin: () => void }) {
     showCover((c) => {
       h1(c, '🏁 Sprinkle Speedway 🏁');
       para(c, 'Race Minty, Blaze and Plum to the finish line! Dodge the cones, puddles and rolling donuts: a bump holds you up. Boost pads, stars and loopy loops make you super fast.');
+      const have = pocket();
+      if (have.length) para(c, pocketLine(have));
       const picks = DIFFICULTIES.map((d) => {
         const b = makeButton(`${ICON[d]} ${SPECS[d].label}`, d === save.difficulty ? 'gold' : '', () => {
           chooseLevel(d);
@@ -304,6 +311,10 @@ export function playRacer(kit: MiniHost, opts: { onWin: () => void }) {
           break;
         case 'loop':
           say('WHEEEEE! 🌀', '#ffd23f');
+          break;
+        case 'saved':
+          say('Bubble saved you!', '#7fe0ff');
+          burst(W / 2, H * 0.76, 18, ['#bff0ff', '#59c8ff', '#fff'], 260);
           break;
         case 'pad':
           say('BOOST! 🚀', '#ffd23f');
@@ -845,7 +856,7 @@ export function playRacer(kit: MiniHost, opts: { onWin: () => void }) {
   function render() {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.save();
-    if (shake > 0) g.translate((Math.random() - 0.5) * 14 * shake * 2.5, (Math.random() - 0.5) * 10 * shake * 2.5);
+    if (shake > 0 && !calm.on()) g.translate((Math.random() - 0.5) * 14 * shake * 2.5, (Math.random() - 0.5) * 10 * shake * 2.5);
     if (roll !== 0) {
       g.translate(W / 2, H * 0.55);
       g.rotate(roll);
@@ -880,7 +891,7 @@ export function playRacer(kit: MiniHost, opts: { onWin: () => void }) {
       drawCarBack(W / 2, y + bob, s * 0.4, '#ff4f7b', '#6a1bff', '#ffd23f', steerV * 0.05 + (inLoop ? Math.sin(t * 20) * 0.02 : 0), boosting ? 0.8 + Math.random() * 0.3 : 0, blink);
     }
 
-    if (flash > 0) {
+    if (flash > 0 && !calm.on()) {
       g.globalAlpha = clamp(flash * 1.4, 0, 0.6);
       g.fillStyle = flashColor;
       g.fillRect(0, 0, W, H);

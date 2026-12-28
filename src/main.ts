@@ -4,6 +4,11 @@ import { BootScene } from './scenes/BootScene';
 import { PlayScene } from './scenes/PlayScene';
 import { viewHeight } from './scenes/view';
 import { loadExtraLevels } from './extra-levels';
+import { listenForSound, sound } from './sound/sound';
+import { sounds } from '@content/sounds';
+
+sound.choose(sounds);
+listenForSound();
 
 // Dev/testing: /play?couch=1 opens the Couch Mobile race straight away (decision 0014).
 const couchParam = new URLSearchParams(location.search).get('couch');

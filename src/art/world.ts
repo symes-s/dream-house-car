@@ -38,6 +38,12 @@ export function drawWorld(scene: Phaser.Scene) {
     clump(rc, [[20, 23, 26, 22], [36, 18, 30, 26], [51, 23, 24, 20]], '#ffffff', '#9fb3cc', 1.4);
   });
 
+  // A ring that grows where something got bopped (white, so it can be tinted)
+  makeTexture(scene, 'ring', 120, 120, (rc) => rc.circle(60, 60, 104, pen({ stroke: '#ffffff', strokeWidth: 7, roughness: 1.4 })));
+
+  // An eagle's feather
+  makeTexture(scene, 'feather', 30, 14, (rc) => { rc.path('M 2 8 Q 12 0 28 5 Q 18 14 2 8 Z', pen({ fill: '#4a3527', fillStyle: 'solid', stroke: '#2b1e16', strokeWidth: 1.2, roughness: 0.5 })); rc.line(4, 8, 24, 6, pen({ stroke: '#c98e52', strokeWidth: 1.2, roughness: 0.4 })); });
+
   // A petal on the breeze
   makeTexture(scene, 'petal', 18, 14, (rc) => rc.path('M 2 9 Q 6 1 16 4 Q 13 13 2 9 Z', pen({ fill: '#ffb3d4', fillStyle: 'solid', stroke: '#d97aa8', strokeWidth: 1.2, roughness: 0.5 })));
 

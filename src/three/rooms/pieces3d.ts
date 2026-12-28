@@ -3,7 +3,7 @@ import type { RoomKit } from './kit';
 import { glossy, roundedBox } from '../style';
 import { Batch, groundShadow, keepGeo } from '../finish';
 import { makeBurst, rand } from './_lbw-util';
-import { colorOf, doesOf, footprint, kindOf, nameOf, partColor, partsOf, tip, type Part, type Piece, type P3 } from '../../inside/pieces.ts';
+import { POSTER, colorOf, doesOf, footprint, kindOf, nameOf, partColor, partsOf, tip, type Part, type Piece, type P3 } from '../../inside/pieces.ts';
 import { blockOf, insideOf, isSolid, restsAt, snap, wayIsClear, type Block } from '../../inside/rules.ts';
 
 /**
@@ -22,6 +22,37 @@ const geoOf = (p: Part): THREE.BufferGeometry => {
 };
 const D = Math.PI / 180;
 
+/** A poster's photo with its name and who took it. Until it has loaded (or if it cannot) the frame is empty. */
+const photos = new Map<string, THREE.MeshStandardMaterial>();
+function photoOf(p: { image: string; title: string; credit: string }) {
+  let m = photos.get(p.image);
+  if (m) return m;
+  photos.set(p.image, (m = new THREE.MeshStandardMaterial({ roughness: 0.55, visible: false })));
+  const mat = m, img = new Image();
+  img.onerror = () => photos.delete(p.image); // try again next time the room is built
+  img.onload = () => {
+    const c = document.createElement('canvas'), g = c.getContext('2d')!;
+    c.width = 512;
+    c.height = Math.round((512 * POSTER.h) / POSTER.w);
+    const band = 100, h = c.height - band, k = Math.max(512 / img.width, h / img.height);
+    g.fillStyle = '#fff6e3';
+    g.fillRect(0, 0, 512, c.height);
+    g.drawImage(img, (img.width - 512 / k) / 2, 0, 512 / k, h / k, 0, 0, 512, h);
+    g.textAlign = 'center';
+    g.fillStyle = '#333a4d';
+    g.font = 'bold 50px "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif';
+    g.fillText(p.title, 256, h + 52, 480);
+    g.font = '21px system-ui, sans-serif';
+    g.fillText(p.credit, 256, h + 84, 480);
+    mat.map = new THREE.CanvasTexture(c);
+    mat.map.colorSpace = THREE.SRGBColorSpace;
+    mat.map.anisotropy = 8;
+    mat.visible = mat.needsUpdate = true;
+  };
+  img.src = p.image;
+  return m;
+}
+
 function shapeAt(p: Part): THREE.Matrix4 {
   const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler((p.rx ?? 0) * D, (p.ry ?? 0) * D, (p.rz ?? 0) * D));
   if (p.s !== 'box') m.scale(new THREE.Vector3(p.w, p.h, p.d));
@@ -29,7 +60,7 @@ function shapeAt(p: Part): THREE.Matrix4 {
 }
 
 /** The parts as joined-up meshes, one per colour, in a group you can move. */
-function build(parts: Part[], own: string, lit = false): THREE.Group {
+export function build(parts: Part[], own: string, lit = false): THREE.Group {
   const g = new THREE.Group(), batch = new Batch();
   for (const p of parts) batch.add(geoOf(p), glossy(partColor(p.c, own), lit && p.glow ? 'glow' : p.s === 'box' ? 'soft' : 'shiny'), shapeAt(p));
   batch.into(g, true);
@@ -50,7 +81,8 @@ export function furnishPieces(kit: RoomKit, there: Block[]) {
   });
 
   for (const p of pieces) {
-    const f = footprint(p), does = doesOf(p), own = colorOf(p), y = restsAt(p, pieces), x = cx + p.x, b = blockOf(p);
+    const f = footprint(p), does = doesOf(p), own = colorOf(p), x = cx + p.x, b = blockOf(p);
+    const y = Math.max(restsAt(p, pieces), ...kit.raised.filter((r) => Math.abs(x - r.x) < r.w / 2 && Math.abs(p.z - r.z) < r.d / 2).map((r) => r.y));
     const pop = (n: number) => { for (let i = 0; i < n; i++) sparkles.emit(x, y + f.top, p.z, rand(-1.2, 1.2), rand(1.5, 3.2), rand(-1.2, 1.2), 1.3, rand(0.07, 0.15), ['#ffd23f', '#ff7ac6', '#7fd3f2', '#5cc884'][i % 4]); };
     if (does === 'bounce') kit.trampoline(x, p.z, Math.max(0.9, b.w), Math.max(0.9, b.d), 1 + (p.scale - 1) * 0.3);
     if (isSolid(p) && wayIsClear(w, [...blocks, b], [], kit.doorwayAhead)) { blocks.push(b); kit.solid(cx + b.x, b.z, b.w, b.d); }
@@ -62,13 +94,19 @@ export function furnishPieces(kit: RoomKit, there: Block[]) {
       group.add(tag);
     }
 
-    const all = partsOf(p), lids = does === 'open' ? all.filter((q) => q.lid) : [];
+    const all = kindOf(p)?.photo ? partsOf(p).slice(0, 2) : partsOf(p), lids = does === 'open' ? all.filter((q) => q.lid) : [];
     const place = new THREE.Matrix4().makeRotationY(p.turn * 45 * D).scale(new THREE.Vector3(p.scale, p.scale, p.scale)).setPosition(x, y + 0.035, p.z);
     // only the shining parts change when it is switched, so only those are built twice
     const shining = does === 'light' ? (all.some((q) => q.glow) ? all.filter((q) => q.glow) : all) : [];
     const alone = does === 'spin' || (does === 'open' && !lids.length) || does === 'bounce';
     const put = (g: THREE.Group) => { g.applyMatrix4(place); group.add(g); return g; };
     if (!alone) for (const q of all) if (!lids.includes(q) && !shining.includes(q)) still.add(geoOf(q), glossy(partColor(q.c, own), q.s === 'box' ? 'soft' : 'shiny'), shapeAt(q).premultiply(place));
+    const photo = kindOf(p)?.photo;
+    if (photo) {
+      const m = new THREE.Mesh(keepGeo('in-photo', () => new THREE.PlaneGeometry(POSTER.w, POSTER.h).translate(0, POSTER.y + POSTER.h / 2, 0.06)), photoOf(photo));
+      m.applyMatrix4(place);
+      group.add(m);
+    }
     const reach = Math.max(1.7, Math.max(b.w, b.d) / 2 + 1.1), name = nameOf(p);
     const use = (label: string, run: () => void) => kit.use({ x: cx + b.x, z: b.z, label, keep: true, reach, run });
 
@@ -112,7 +150,7 @@ export function furnishPieces(kit: RoomKit, there: Block[]) {
       const at = (a: number, h: number, c: number) => { const [u, , v] = tip([a * p.scale, 0, c * p.scale], { ry: p.turn * 45 }); return new THREE.Vector3(x + u, 1.1 + h * p.scale, p.z + v); };
       use(`go down the ${name}`, () => { if (me) kit.ride([me.clone(), at(0, 0.5, -1.6), at(0, 1.6, -1.2), at(0, 1.6, -0.75), at(0, 0.85, 0.3), at(0, 0.45, 1.25), at(0, 0.5, 1.7)], 3.2, () => kit.toast('Wheeee!')); });
     } else if (does === 'say') {
-      use(/^(cat|dog|robot|teddy)$/.test(p.kind) ? `say hello to the ${name}` : `try the ${name}`, () => { pop(5); kit.toast(`${name[0].toUpperCase()}${name.slice(1)}: ${p.says || kindOf(p)?.says || 'Hello!'}`); });
+      use(/^(cat|dog|robot|teddy)$/.test(p.kind) ? `say hello to the ${name}` : kindOf(p)?.photo ? `look at the ${name}` : `try the ${name}`, () => { pop(5); kit.toast(`${name[0].toUpperCase()}${name.slice(1)}: ${p.says || kindOf(p)?.says || 'Hello!'}`); });
     }
   }
   still.into(group, true);

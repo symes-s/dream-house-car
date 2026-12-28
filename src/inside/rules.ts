@@ -6,7 +6,7 @@
  * and no edit can block the way through a room.
  */
 import type { Room } from '../game-config.ts';
-import { roomWidth } from '../three/floors.ts';
+import { roomHeight, roomWidth } from '../three/floors.ts';
 import { realRoomKey } from '../rooms-known.ts';
 import { FIXED, type Fixed } from './fixed.ts';
 import {
@@ -115,9 +115,10 @@ const EDGE = 0.2; // the skirting board
 const DOOR_DEEP = 1.3, DOOR_WIDE = 1.1;
 
 /** The built-in furniture of a room, spread out a little if somebody made the room wider. */
-export function fixedOf(room: Pick<Room, 'id' | 'name' | 'size'>): Fixed | undefined {
-  const f = FIXED[realRoomKey(room.id, room.name) ?? ''];
-  if (!f) return undefined;
+export function fixedOf(room: Pick<Room, 'id' | 'name' | 'size' | 'height' | 'floor'>): Fixed | undefined {
+  const known = FIXED[realRoomKey(room.id, room.name) ?? ''];
+  if (!known) return undefined;
+  const f = known.tall && roomHeight(room) > 1 ? { ...known, solids: [...known.solids, ...known.tall.solids], uses: [...known.uses, ...known.tall.uses] } : known;
   const k = roomWidth(room as Room) / f.w;
   return k === 1 ? f : { w: f.w * k, solids: f.solids.map(([x, z, w, d]) => [x * k, z * k, w, d]), bounce: f.bounce?.map(([x, z, w, d]) => [x * k, z * k, w, d]), uses: f.uses.map(([x, z, r]) => [x * k, z * k, r]) };
 }

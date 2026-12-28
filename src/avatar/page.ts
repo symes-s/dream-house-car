@@ -8,6 +8,7 @@ import rough from 'roughjs';
 import { BOTTOM, COLORS, EYES, HAIR, HAT, MOUTH, SKIN, TOP, cleanAvatar, cleanName, clearLooksFor, type Avatar } from './avatar';
 import { buildAvatar3D, disposeAvatar3D } from './avatar3d';
 import { loadAvatar, saveAvatar } from './store';
+import { calm } from '../calm';
 import { drawAvatar2D, AVATAR_W, AVATAR_H } from '../art/avatar2d';
 
 let me: Avatar = loadAvatar();
@@ -145,6 +146,11 @@ nameInput.oninput = () => {
   me = cleanAvatar({ ...me, name: cleanName(nameInput.value) });
   saveAvatar(me);
 };
+
+const calmBtn = $<HTMLButtonElement>('#calm');
+const paintCalm = () => calmBtn.setAttribute('aria-pressed', String(calm.on()));
+paintCalm();
+calmBtn.onclick = () => { calm.set(!calm.on()); paintCalm(); };
 
 // ---------- 3D stage ----------
 

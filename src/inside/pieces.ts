@@ -8,6 +8,8 @@
  * A piece stands at (x, z) in metres from the middle of the room: x runs from the way in (-) to the way
  * out (+), z from the far wall (-) to the near wall (+). It faces +z until it is turned.
  */
+import { posters } from '../../content/posters.ts';
+
 export type Shape = 'box' | 'ball' | 'cylinder' | 'cone' | 'ring';
 export const SHAPES: Shape[] = ['box', 'ball', 'cylinder', 'cone', 'ring'];
 /** One shape. (x, z) is its middle, y its BOTTOM; w, h, d its size; rx, ry, rz tip it, in degrees. */
@@ -59,7 +61,13 @@ export type Kind = {
   wall?: boolean;
   /** How high you sit. */
   seat?: number;
+  /** A photo in the frame, in the 3D house (on the paper it is a little drawing). */
+  photo?: { image: string; title: string; credit: string };
 };
+/** A photo of a real person to hang on a wall. Only grown-ups add them: `content/posters.ts`. */
+export type Poster = { name: string; words: RegExp; image: string; credit: string; says: string; shirt: string; hat: string };
+/** The picture inside a poster's frame: how big, and how high its bottom is. The photo is 2 wide to 3 high. */
+export const POSTER = { w: 0.94, h: 1.56, y: 1.2 } as const;
 
 type More = Partial<Pick<Part, 'rx' | 'ry' | 'rz' | 'glow' | 'lid'>>;
 const make = (s: Shape) => (x: number, y: number, z: number, w: number, h: number, d: number, c: string, more: More = {}): Part => ({ s, x, y, z, w, h, d, c, ...more });
@@ -155,6 +163,19 @@ export const KINDS: Record<string, Kind> = {
   fairylights: { name: 'fairy lights', group: 'Walls and rugs', color: '#ffd23f', wall: true, does: 'light', words: /fairy lights|stars?\b|sparkl|string light|glow/i, parts: [0, 1, 2, 3, 4, 5, 6].flatMap((i) => { const x = -1.2 + i * 0.4, y = 3.05 - Math.sin((i / 6) * Math.PI) * 0.28; return [ball(x, y, 0.03, 0.15, 0.18, 0.13, ['@', '#ff7ac6', '#7fd3f2'][i % 3], { glow: true }), box(x + 0.2, y + 0.16, 0, 0.42, 0.02, 0.02, INK)]; }) },
 };
 
+const posterKinds = Object.entries(posters).map(([id, p]): [string, Kind] => [`poster-${id}`, {
+  name: `${p.name} poster`, group: 'Walls and rugs', color: '#fff6e3', wall: true, words: p.words, does: 'say', says: p.says,
+  photo: { image: p.image, title: p.name, credit: p.credit },
+  parts: [
+    box(0, POSTER.y - 0.06, 0, POSTER.w + 0.12, POSTER.h + 0.12, 0.08, WOOD), box(0, POSTER.y, 0.03, POSTER.w, POSTER.h, 0.05, '@'),
+    // the drawing for the paper: each shape clearly in front of the last (the 3D house shows the photo instead)
+    box(0, POSTER.y + 0.2, 0.08, 0.66, 0.38, 0.02, p.shirt), ball(0, POSTER.y + 0.5, 0.12, 0.5, 0.62, 0.03, '#e0ac86'),
+    box(0, POSTER.y + 0.94, 0.16, 0.54, 0.24, 0.02, p.hat),
+    ...[-0.1, 0.1].map((x) => ball(x, POSTER.y + 0.8, 0.16, 0.07, 0.07, 0.02, INK)), box(0, POSTER.y + 0.65, 0.16, 0.2, 0.04, 0.02, '#a4554f'),
+  ],
+}]);
+Object.assign(KINDS, Object.fromEntries(posterKinds));
+
 /** What a thing looks like when no ready-made piece fits its words: a parcel with its name on. */
 export const PARCEL: Kind = { name: 'parcel', group: 'Fun', color: '#c9a06c', does: 'open', words: /(?!)/, parts: [box(0, 0, 0, 0.8, 0.62, 0.8, '@'), box(0, 0.62, 0, 0.84, 0.14, 0.84, '@l', { lid: true }), box(0, 0, 0, 0.14, 0.64, 0.83, '#ff5a6e'), box(0, 0, 0, 0.83, 0.64, 0.14, '#ff5a6e')] };
 
@@ -172,7 +193,8 @@ export const aName = (p: Piece) => { const n = nameOf(p); return /[^s]s$/i.test(
 const ORDER = ['petbed', 'ballpit', 'roundtable', 'tablelamp', 'roundrug', 'fishtank', 'fairylights', 'bunk', 'volcano', 'fireplace', 'trampoline', 'beanbag', 'slide', 'pond', 'rug'];
 export function guessKind(words: string): string | undefined {
   const w = words.slice(0, 80);
-  return ORDER.find((k) => KINDS[k].words.test(w)) ?? Object.keys(KINDS).find((k) => KINDS[k].words.test(w));
+  const hero = posterKinds.find(([, k]) => k.words.test(w));
+  return hero?.[0] ?? ORDER.find((k) => KINDS[k].words.test(w)) ?? Object.keys(KINDS).find((k) => KINDS[k].words.test(w));
 }
 
 /** Mix a hex colour towards white (k > 0) or black (k < 0). */

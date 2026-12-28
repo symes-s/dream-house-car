@@ -9,7 +9,7 @@ import { ago, baseUrlOf, esc, qrSvg, readForm, redirect, respond, sameOrigin, sl
 import { HOME } from './house.ts';
 import { makeLimiter, page, showCode, type Pass, type Passes } from './passes.ts';
 import { cardsPdf } from './pdf.ts';
-import { MAX_CHILDREN, type Invite, type Parent, type Parents } from './parents.ts';
+import { MAX_CHILDREN, cleanEmail, type Invite, type Parent, type Parents } from './parents.ts';
 import { sitePage } from './site.ts';
 
 const COOKIE = 'dh_parent';
@@ -18,7 +18,18 @@ export function createParentPages(opts: { parents: Parents; passes: Passes; dev?
   const { parents, passes, dev = false } = opts;
   const baseUrl = baseUrlOf(opts.publicUrl, dev);
   const flags = `${dev ? '' : ' Secure;'} HttpOnly; SameSite=Lax; Path=/parents`;
-  const tries = makeLimiter(8, 10 * 60_000);
+  /** Per visitor. Never cleared: signing in to your own account must not buy more guesses at somebody else's. */
+  const tries = makeLimiter(20, 10 * 60_000);
+  /** Per account, for guesses that come from many places. High, so a stranger cannot easily lock a parent out. */
+  const guesses = makeLimiter(40, 10 * 60_000);
+  /** Sign in, or 'wait' after too many tries. */
+  const trySignIn = async (req: IncomingMessage, email: string, password: string | null): Promise<Parent | 'wait' | undefined> => {
+    const account = cleanEmail(email) ?? '';
+    if (tries.tooMany(req) || guesses.tooMany(req, account)) return 'wait';
+    const p = await parents.signIn(email, password);
+    if (p) guesses.clear(req, account);
+    return p;
+  };
 
   const who = (req: IncomingMessage) => {
     const m = /(?:^|;\s*)dh_parent=([^;\s]+)/.exec(req.headers.cookie ?? '');
@@ -145,10 +156,9 @@ ${c.paused ? '<p class="problem">This card is paused. It does not open the game.
 
     if (p === '/parents/login') {
       const next = nextOf(form.get('next')), email = form.get('email') ?? '';
-      if (tries.tooMany(req)) return loginPage(res, next, TOO_MANY, email, 429);
-      const who = await parents.signIn(email, form.get('password'));
+      const who = await trySignIn(req, email, form.get('password'));
+      if (who === 'wait') return loginPage(res, next, TOO_MANY, email, 429);
       if (!who) return loginPage(res, next, 'That email address and password do not go together.', email, 403);
-      tries.clear(req);
       return enter(res, who, next || '/parents');
     }
     if (p.startsWith('/parents/link/')) {
@@ -187,9 +197,9 @@ ${c.paused ? '<p class="problem">This card is paused. It does not open the game.
 
     if (p === '/parents/account/house') { parents.renameHouse(me.house, form.get('house')); return redirect(res, '/parents/account'); }
     if (p === '/parents/account/password' || p === '/parents/account/delete') {
-      if (tries.tooMany(req)) return accountPage(res, me, TOO_MANY);
-      if (!(await parents.signIn(me.email, form.get('old')))) return accountPage(res, me, 'That is not your password now.');
-      tries.clear(req);
+      const known = await trySignIn(req, me.email, form.get('old'));
+      if (known === 'wait') return accountPage(res, me, TOO_MANY);
+      if (!known) return accountPage(res, me, 'That is not your password now.');
       if (p.endsWith('/password')) return (await parents.setPassword(me.id, form.get('password'))) ? enter(res, parents.parent(me.id)!) : accountPage(res, me, 'Choose a new password of at least 10 characters.');
       if (form.get('sure') !== 'yes') return accountPage(res, me, 'Tick the box to say you are sure.');
       parents.removeParent(me.id);

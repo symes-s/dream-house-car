@@ -10,6 +10,7 @@
 export const REAL_ROOMS: [RegExp, string][] = [
   [/^void-/i, 'gallery'], // first: its name is the tall room's, which other rooms would match
   [/arcade/i, 'arcade'],
+  [/lazy.?river/i, 'lazyRiver'],
   [/water ?park/i, 'waterpark'],
   [/kids.?lounge/i, 'kidsLounge'],
   [/big.?bedroom/i, 'bigBedroom'],

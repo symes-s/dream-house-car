@@ -4,8 +4,12 @@
  * Measured from the running game at each room's usual width. If a furnisher in src/three/rooms/ moves its
  * furniture, update this too. The 3D house checks the real furniture again, so a stale line can never trap anybody.
  */
-export type Fixed = { w: number; solids: number[][]; uses: number[][]; bounce?: number[][] };
+import { makeRiver, poolBlocks } from '../three/river.ts';
+import { towerBlock, towerOf } from '../three/slide.ts';
+
+export type Fixed = { w: number; solids: number[][]; uses: number[][]; bounce?: number[][]; /** Only in a room two or more floors tall. */ tall?: { solids: number[][]; uses: number[][] } };
 export const FIXED: Record<string, Fixed> = {
+  lazyRiver: { w: 11, solids: poolBlocks(), uses: [[makeRiver().steps.x, makeRiver().steps.z, 1]], tall: { solids: [towerBlock()], uses: [[towerOf(11).foot.x, towerOf(11).foot.z, 0.6]] } },
   iceCreamShop: { w: 11, solids: [[2.9, -3.18, 2.2, 4.45], [2.9, 3.18, 2.2, 4.45], [-1.6, -3.6, 4.9, 1.5], [-2.5, 3.3, 1.2, 1.2], [0.5, 4.1, 1.2, 1.2], [1.75, -4.65, 0.95, 0.95]], uses: [[4.3, 0, 2.6], [1, -2.6, 2.4], [1.25, -3.25, 2.2]] },
   chocolatePalace: { w: 15, solids: [[0, -3.5, 2.9, 2.9], [2.3, -3.5, 0.8, 0.8], [5.8, 3.6, 1.4, 1.4], [-4, -6.5, 3, 1.3], [4, -6.5, 3, 1.3], [-4, 6.5, 3, 1.3], [4, 6.5, 3, 1.3]], bounce: [[-3.3, 3.9, 1.6, 1.6], [0, 5.1, 1.6, 1.6], [3.1, 3.5, 1.6, 1.6]], uses: [[2.3, -2, 2.6], [4.7, 3.6, 2.2], [-4, -4.8, 2.2], [4, -4.8, 2.2], [-4, 4.8, 2.2], [4, 4.8, 2.2]] },
   kidsLounge: { w: 11, solids: [[-4.2, -4.4, 1.1, 1.1], [3.9, -4.5, 1.21, 1.21], [-3.9, 4.5, 1.21, 1.21], [-2.4, 4.7, 0.94, 0.94], [4, 4.3, 1.1, 1.1], [0, -4.6, 3.4, 1], [1.9, 4.75, 1.3, 0.7], [-0.3, 4.75, 1.4, 0.9]], bounce: [[0, 0, 6.6, 6.6]], uses: [] },

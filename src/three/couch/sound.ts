@@ -1,9 +1,9 @@
 /**
- * Couch Mobile sound: everything is synthesised with the Web Audio API (no audio files).
- * Browsers only start audio after a tap or key, so the context is created on the first gesture.
- * The game had no mute setting, so this one is its own (localStorage 'dhg.couchmobile.mute').
+ * Couch Mobile's own sounds: an engine hum, and what happens in a race. It plays through the game's one sound maker
+ * (`src/sound/sound.ts`), so there is one volume and one mute for everything.
  */
-const MUTE_KEY = 'dhg.couchmobile.mute';
+import type { Moment } from '../../sound/moments.ts';
+import { sound as shared, type SoundMaker } from '../../sound/sound.ts';
 
 export type Sound = {
   /** Call from any user gesture (pointer/key): creates or resumes the audio. */
@@ -23,97 +23,58 @@ export type Sound = {
   close(): void;
 };
 
-export function createSound(): Sound {
-  let ctx: AudioContext | null = null;
-  let master: GainNode | null = null;
+const NOTES = {
+  pickup: { notes: [{ f: 660, dur: 0.09, vol: 0.2 }, { f: 990, at: 0.08, dur: 0.14, vol: 0.2 }] },
+  splat: { rare: true, notes: [{ f: 700, dur: 0.28, vol: 0.5, wave: 'noise' }, { f: 300, to: 70, dur: 0.3, vol: 0.16, wave: 'sawtooth' }] },
+  boost: { rare: true, notes: [{ f: 220, to: 880, dur: 0.5, vol: 0.14, wave: 'sawtooth' }, { f: 2500, dur: 0.5, vol: 0.18, wave: 'noise' }] },
+  ready: { rare: true, notes: [{ f: 440, dur: 0.18, vol: 0.16, wave: 'square' }] },
+  go: { rare: true, notes: [{ f: 880, dur: 0.5, vol: 0.16, wave: 'square' }] },
+  win: { rare: true, notes: [523, 659, 784, 1047, 784, 1047].map((f, i) => ({ f, at: i * 0.13, dur: 0.22, vol: 0.22 })) },
+  finish: { rare: true, notes: [392, 440, 523].map((f, i) => ({ f, at: i * 0.13, dur: 0.22, vol: 0.22 })) },
+} satisfies Record<string, Moment>;
+
+export function createSound(maker: SoundMaker = shared): Sound {
   let hum: OscillatorNode | null = null;
   let humGain: GainNode | null = null;
-  let mute = false;
-  try { mute = localStorage.getItem(MUTE_KEY) === '1'; } catch { /* fine */ }
-
-  const tone = (f: number, t0: number, dur: number, type: OscillatorType = 'square', vol = 0.18, slideTo?: number) => {
-    if (!ctx || !master) return;
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.type = type;
-    o.frequency.setValueAtTime(f, ctx.currentTime + t0);
-    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, ctx.currentTime + t0 + dur);
-    g.gain.setValueAtTime(0.0001, ctx.currentTime + t0);
-    g.gain.exponentialRampToValueAtTime(vol, ctx.currentTime + t0 + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t0 + dur);
-    o.connect(g).connect(master);
-    o.start(ctx.currentTime + t0);
-    o.stop(ctx.currentTime + t0 + dur + 0.05);
-  };
-  const noise = (t0: number, dur: number, vol: number, freq: number) => {
-    if (!ctx || !master) return;
-    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
-    const s = ctx.createBufferSource();
-    s.buffer = buf;
-    const f = ctx.createBiquadFilter();
-    f.type = 'bandpass';
-    f.frequency.value = freq;
-    const g = ctx.createGain();
-    g.gain.value = vol;
-    s.connect(f).connect(g).connect(master);
-    s.start(ctx.currentTime + t0);
-  };
 
   const ensure = () => {
-    if (!ctx) {
-      const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AC) return;
-      try {
-        ctx = new AC();
-        master = ctx.createGain();
-        master.gain.value = mute ? 0 : 0.7;
-        master.connect(ctx.destination);
-        hum = ctx.createOscillator();
-        hum.type = 'sawtooth';
-        hum.frequency.value = 60;
-        const lp = ctx.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.frequency.value = 420;
-        humGain = ctx.createGain();
-        humGain.gain.value = 0;
-        hum.connect(lp).connect(humGain).connect(master);
-        hum.start();
-      } catch { ctx = null; }
-    }
-    if (ctx && ctx.state === 'suspended') void ctx.resume();
+    maker.unlock();
+    const plug = maker.plug();
+    if (hum || !plug) return;
+    const { ctx, out } = plug;
+    hum = ctx.createOscillator();
+    hum.type = 'sawtooth';
+    hum.frequency.value = 60;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 420;
+    humGain = ctx.createGain();
+    humGain.gain.value = 0;
+    hum.connect(lp).connect(humGain).connect(out);
+    hum.start(0);
   };
+  const now = () => maker.plug()?.ctx.currentTime ?? 0;
 
   return {
     unlock: ensure,
-    muted: () => mute,
-    setMuted(m) {
-      mute = m;
-      try { localStorage.setItem(MUTE_KEY, m ? '1' : '0'); } catch { /* fine */ }
-      if (master && ctx) master.gain.setTargetAtTime(m ? 0 : 0.7, ctx.currentTime, 0.02);
-    },
+    muted: maker.muted,
+    setMuted: maker.setMuted,
     engine(frac, boosting) {
-      if (!ctx || !hum || !humGain) return;
+      if (!hum || !humGain) return;
       const f = Math.max(0, Math.min(1.3, frac));
-      hum.frequency.setTargetAtTime(52 + f * 120 + (boosting ? 40 : 0), ctx.currentTime, 0.08);
-      humGain.gain.setTargetAtTime(0.05 + f * 0.07, ctx.currentTime, 0.1);
+      hum.frequency.setTargetAtTime(52 + f * 120 + (boosting ? 40 : 0), now(), 0.08);
+      humGain.gain.setTargetAtTime(0.05 + f * 0.07, now(), 0.1);
     },
-    idle() {
-      if (ctx && humGain) humGain.gain.setTargetAtTime(0, ctx.currentTime, 0.08);
-    },
-    pickup() { tone(660, 0, 0.09, 'triangle', 0.2); tone(990, 0.08, 0.14, 'triangle', 0.2); },
-    splat() { noise(0, 0.28, 0.5, 700); tone(300, 0, 0.3, 'sawtooth', 0.16, 70); },
-    boost() { tone(220, 0, 0.5, 'sawtooth', 0.14, 880); noise(0, 0.5, 0.18, 2500); },
-    beep(go) { tone(go ? 880 : 440, 0, go ? 0.5 : 0.18, 'square', 0.16); },
-    fanfare(win) {
-      const notes = win ? [523, 659, 784, 1047, 784, 1047] : [392, 440, 523];
-      notes.forEach((n, i) => tone(n, i * 0.13, 0.22, 'triangle', 0.22));
-    },
-    state: () => ctx?.state ?? 'none',
+    idle() { humGain?.gain.setTargetAtTime(0, now(), 0.08); },
+    pickup() { maker.playMoment(NOTES.pickup); },
+    splat() { maker.playMoment(NOTES.splat); },
+    boost() { maker.playMoment(NOTES.boost); },
+    beep(go) { maker.playMoment(go ? NOTES.go : NOTES.ready); },
+    fanfare(win) { maker.playMoment(win ? NOTES.win : NOTES.finish); },
+    state: maker.state,
     close() {
-      try { hum?.stop(); void ctx?.close(); } catch { /* done */ }
-      ctx = null;
+      try { hum?.stop(); humGain?.disconnect(); } catch { /* done */ }
+      hum = humGain = null;
     },
   };
 }

@@ -17,7 +17,7 @@ import { FONT, paperButton, PaperNote } from '../art/paper';
 import { DRAGON_THING, ridden } from '../creatures';
 import { Dragon } from './dragon';
 import { FEET, Rides, rideTexture, SEAT } from './rides';
-import { Lively } from './lively';
+import { FRIEND, Lively, type By } from './lively';
 import { viewHeight } from './view';
 import { elsewhereNotes, EXTRA_BASE, sameLevel, thingsOnLevel } from '../net/keys';
 import { drawCar, rocketsOf } from '../art/car';
@@ -26,6 +26,9 @@ import { Inside3D } from '../three/Inside3D';
 import { Multiplayer, myName, type Friend } from '../net/multiplayer';
 import { makeAvatarTextures } from '../art/avatar2d';
 import { loadAvatar } from '../avatar/store';
+import { climb } from '../sound/moments';
+import { sound } from '../sound/sound';
+import { calm } from '../calm';
 
 const H = 720;
 /** Main levels come first; the hidden route's levels sit after them and are never part of normal progress. */
@@ -60,6 +63,9 @@ export class PlayScene extends Phaser.Scene {
   private sparkles = 0;
   private walkTimer = 0;
   private airJumpsLeft = 0;
+  /** How many sparkles in a quick row, and when the last one was. */
+  private starRun = 0;
+  private starAt = -9999;
   private inside!: Inside3D;
   /** Playing together: friends in the same shared car. */
   private net!: Multiplayer;
@@ -173,7 +179,7 @@ export class PlayScene extends Phaser.Scene {
     const level = this.levelAt(this.levelIndex);
     const isFinal = this.levelIndex === MAIN - 1;
     // a restart reuses this scene object, so start every level from a clean slate
-    this.driving = false; this.nearCar = false; this.sparkles = 0; this.stars = []; this.starsGone = new Set();
+    this.driving = false; this.nearCar = false; this.sparkles = 0; this.stars = []; this.starsGone = new Set(); this.starAt = -9999;
     this.hearts = config.player.hearts; this.hurtUntil = 0; this.shortcutUsed = false;
     this.gemState = new GemState(); this.levelT = 0; this.ending = false; this.vineTouch = false; this.onVine = false; this.byVine = false; this.grabAfter = 0;
     this.isInside = false; this.carSig = ''; this.readyIds = new Set(); this.friends = new Map(); this.backdrop = []; this.clouds = []; this.heartPics = []; this.touchBtns = [];
@@ -240,7 +246,7 @@ export class PlayScene extends Phaser.Scene {
     this.physics.add.overlap(this.player, built.sparkles, (_p, s) => {
       const i = (s as Phaser.Physics.Arcade.Sprite).getData('i') as number;
       this.net.collectStar(this.levelIndex, i); // together: the server makes it disappear for everyone on this level
-      this.removeStar(i);
+      this.removeStar(i, 'me');
     });
 
     this.lively = new Lively(this, this.player, look);
@@ -251,9 +257,9 @@ export class PlayScene extends Phaser.Scene {
       scorched: () => this.oops('🔥 Hot, hot, hot! Jump over the fire or get behind it.'),
       shoved: (dir) => { this.pushed = { until: this.time.now + 260, vx: dir * 420 }; },
       say: (msg) => this.toast(msg),
-      won: () => {
+      won: (by) => {
         befriendDragon(safeStorage(), level.dragon!.name);
-        this.cameras.main.shake(260, 0.006);
+        if (by !== 'before' && !calm.on()) this.cameras.main.shake(260, 0.006);
         this.toast(`💚 ${level.dragon!.name} is your friend now! The gate is open.`);
       },
     });
@@ -307,7 +313,7 @@ export class PlayScene extends Phaser.Scene {
     // Keep watching while inside the 3D house too: the scene is paused there, but a plain
     // timer still runs, so a build that finishes while she's inside still lands and pings her.
     this.buildWatch = setInterval(() => void this.checkBuilds(), 3000);
-    this.events.once('shutdown', () => clearInterval(this.buildWatch));
+    this.events.once('shutdown', () => { clearInterval(this.buildWatch); sound.rumble(false); });
     this.showLevelCard(this.levelIndex < MAIN ? levelTitle(this.levelIndex, level.name) : `✨ ${level.name} ✨`);
   }
 
@@ -389,7 +395,7 @@ export class PlayScene extends Phaser.Scene {
     if (rammed || isBop(pb.bottom, pb.velocity.y, cb.top, cb.height)) {
       this.net.bopCritter(this.levelIndex, this.built.critters.indexOf(c));
       if (!rammed) this.player.setVelocityY(-440);
-      this.removeCritter(this.built.critters.indexOf(c));
+      this.removeCritter(this.built.critters.indexOf(c), 'me');
       const star = this.add.image(sprite.x, sprite.y - 20, 'puff');
       this.tweens.add({ targets: star, y: star.y - 60, alpha: 0, duration: 500, onComplete: () => star.destroy() });
     } else this.oops(eagle ? '🪶 Swoosh! Watch for its shadow, or jump on its back.' : 'Oops! Back to the flag. Jump on its head!');
@@ -410,13 +416,25 @@ export class PlayScene extends Phaser.Scene {
 
   private sendBackToFlag() {
     this.toFlag();
-    this.cameras.main.shake(160, 0.008);
-    this.tweens.add({ targets: this.player, alpha: 0.2, duration: 120, yoyo: true, repeat: 4, onComplete: () => this.player.setAlpha(1) });
+    sound.play('back');
+    if (!calm.on()) this.cameras.main.shake(160, 0.008);
+    this.blink(4);
+  }
+
+  /** You blink for a moment: nothing can hurt you. Calm: one slow fade. */
+  private blink(times: number) {
+    this.tweens.add({ targets: this.player, alpha: calm.on() ? 0.5 : 0.2, duration: calm.on() ? 500 : 120, yoyo: true, repeat: calm.on() ? 0 : times, onComplete: () => this.player.setAlpha(1) });
   }
 
   private takeGem(g: Phaser.Physics.Arcade.Sprite) {
     const color = g.getData('color') as GemColor;
     this.gemState.collect(color);
+    sound.play('gem');
+    this.lively.ring(g.x, g.y, { red: 0xff4d5e, blue: 0x3a8dff, green: 0x2fbf71, yellow: 0xffc21f }[color]);
+    // it flies up to where your gems are kept
+    const view = this.cameras.main.worldView, zoom = this.cameras.main.zoom;
+    const fly = this.add.image((g.x - view.x) * zoom, (g.y - view.y) * zoom, g.texture.key).setScrollFactor(0).setDepth(10);
+    this.tweens.add({ targets: fly, x: this.scale.width - 40, y: 120, scale: 0.6, duration: 620, ease: 'Cubic.easeInOut', onComplete: () => fly.destroy() });
     g.destroy();
     const names: Record<GemColor, string> = { red: 'red', blue: 'blue', green: 'green', yellow: 'yellow' };
     this.toast(`💎 You got the ${names[color]} gem!`);
@@ -429,7 +447,7 @@ export class PlayScene extends Phaser.Scene {
       if (d.opened || !d.sprite.active || Math.abs(this.player.x - d.sprite.x) > 110 || Math.abs(this.player.y - d.sprite.y) > d.sprite.displayHeight / 2 + 60) return;
       if (this.gemState.tryOpen(d.id, d.color)) {
         this.net.openDoor(this.levelIndex, i);
-        this.openDoor(i, false);
+        this.openDoor(i, 'me');
       } else if (this.time.now > this.doorToastAt) {
         this.doorToastAt = this.time.now + 2500;
         this.toast(`🚪 This door needs the ${d.color} gem`);
@@ -437,19 +455,25 @@ export class PlayScene extends Phaser.Scene {
     });
   }
 
-  private openDoor(i: number, byFriend: boolean) {
+  private openDoor(i: number, by: By) {
     const d = this.built.doors[i];
     if (!d || d.opened || !d.sprite.active) return;
     d.opened = true;
     this.tweens.add({ targets: [d.sprite, d.label], alpha: 0, scaleY: 0.2, duration: 400, onComplete: () => { d.sprite.destroy(); d.label.destroy(); } });
     d.sprite.disableBody(false, false); // let her walk through straight away
-    this.toast(byFriend ? '🚪 A friend opened the door!' : '🚪 The door swings open!');
+    if (this.shows(by, d.sprite.x, d.sprite.y)) {
+      sound.play('door', { volume: by === 'me' ? 1 : FRIEND });
+      for (const up of [-120, 0, 120]) this.lively.burst(d.sprite.x, d.sprite.y + up);
+    }
+    this.toast(by !== 'me' ? '🚪 A friend opened the door!' : '🚪 The door swings open!');
   }
 
   private boing(spring: Phaser.Physics.Arcade.Sprite) {
     const pb = this.player.body as Phaser.Physics.Arcade.Body;
     if (this.driving || pb.velocity.y < 0 || pb.bottom > spring.y + 20) return;
     this.player.setVelocityY(-SPRING_BOOST);
+    sound.play('spring');
+    this.lively.ring(spring.x, spring.y);
     this.tweens.add({ targets: spring, scaleY: 0.6, duration: 90, yoyo: true });
   }
 
@@ -490,7 +514,7 @@ export class PlayScene extends Phaser.Scene {
   private startAdventure(a: Adventure) {
     if (this.ending) return;
     this.ending = true;
-    this.cameras.main.flash(300, 255, 255, 255);
+    if (!calm.on()) this.cameras.main.flash(300, 255, 255, 255);
     this.cameras.main.fadeOut(500, 255, 253, 232);
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.restart({ levelIndex: adventureIndex(a.slot) }));
   }
@@ -510,6 +534,8 @@ export class PlayScene extends Phaser.Scene {
     }
     if (target === null) return;
     this.ending = true;
+    sound.play('levelDone');
+    for (const dx of [-70, 0, 70]) this.lively.burst(this.player.x + dx, this.player.y - 40 - Math.abs(dx) / 3);
     if (adventure) {
       // An adventure is finished: remember it (the next one opens), and come back to the car. The main progress stays at the car.
       const slots = extraAdventures().map((a) => a.slot);
@@ -527,7 +553,7 @@ export class PlayScene extends Phaser.Scene {
   private enterSecret() {
     if (this.ending || this.driving) return;
     this.ending = true;
-    this.cameras.main.flash(300, 255, 255, 255);
+    if (!calm.on()) this.cameras.main.flash(300, 255, 255, 255);
     this.cameras.main.fadeOut(500, 255, 253, 232);
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.restart({ levelIndex: MAIN }));
   }
@@ -652,9 +678,9 @@ export class PlayScene extends Phaser.Scene {
         this.friends.delete(id);
         this.updateWho();
       },
-      starGone: (level, i) => { if (level === this.levelIndex && this.sceneLive()) this.removeStar(i); },
-      critterBopped: (level, i) => { if (level === this.levelIndex && this.sceneLive()) this.removeCritter(i); },
-      doorOpened: (level, i) => { if (level === this.levelIndex && this.sceneLive()) this.openDoor(i, true); },
+      starGone: (level, i, before) => { if (level === this.levelIndex && this.sceneLive()) this.removeStar(i, before ? 'before' : 'friend'); },
+      critterBopped: (level, i, before) => { if (level === this.levelIndex && this.sceneLive()) this.removeCritter(i, before ? 'before' : 'friend'); },
+      doorOpened: (level, i, before) => { if (level === this.levelIndex && this.sceneLive()) this.openDoor(i, before ? 'before' : 'friend'); },
       designChanged: () => void this.checkBuilds(),
     });
     void this.net.connect(myName());
@@ -679,15 +705,28 @@ export class PlayScene extends Phaser.Scene {
   }
 
   /** A sparkle is gone (you got it, or a friend did). The count is shared: it's a team. */
-  private removeStar(i: number) {
+  private removeStar(i: number, by: By) {
     if (this.starsGone.has(i)) return;
     this.starsGone.add(i);
     const star = this.stars[i];
-    if (star) this.lively.burst(star.x, star.y);
+    if (star && this.shows(by, star.x, star.y)) {
+      this.lively.burst(star.x, star.y);
+      if (by === 'me') {
+        this.starRun = this.time.now - this.starAt < 900 ? this.starRun + 1 : 0; // quick ones climb a scale
+        this.starAt = this.time.now;
+        sound.play('sparkle', { up: climb(this.starRun) });
+        this.lively.word(star.x, star.y - 26, '+1');
+      } else sound.play('sparkle', { volume: FRIEND });
+    }
     star?.destroy();
     this.stars[i] = undefined;
     this.sparkles = this.starsGone.size;
     this.score.setText(`${this.sparkles} / ${this.sparkleTotal()}`);
+  }
+
+  /** Is it worth a fuss? Yours always is, a friend's only if you can see it, and never what happened before you came. */
+  private shows(by: By, x: number, y: number) {
+    return by === 'me' || (by === 'friend' && !this.isInside && this.cameras.main.worldView.contains(x, y));
   }
 
   private updateWho() {
@@ -702,17 +741,24 @@ export class PlayScene extends Phaser.Scene {
   /** Catch up with what friends already did on this level: sparkles gone, critters bopped, doors open. */
   private applySharedWorld() {
     const g = this.net.gone;
-    for (const i of thingsOnLevel(g.stars, this.levelIndex)) this.removeStar(i);
-    for (const i of thingsOnLevel(g.bops, this.levelIndex)) this.removeCritter(i);
-    for (const i of thingsOnLevel(g.doors, this.levelIndex)) this.openDoor(i, true);
+    for (const i of thingsOnLevel(g.stars, this.levelIndex)) this.removeStar(i, 'before');
+    for (const i of thingsOnLevel(g.bops, this.levelIndex)) this.removeCritter(i, 'before');
+    for (const i of thingsOnLevel(g.doors, this.levelIndex)) this.openDoor(i, 'before');
   }
 
-  private removeCritter(i: number) {
-    if (i >= DRAGON_THING) return void this.dragon?.loseHeart(i - DRAGON_THING, false);
+  private removeCritter(i: number, by: By) {
+    if (i >= DRAGON_THING) return void this.dragon?.loseHeart(i - DRAGON_THING, this.isInside && by === 'friend' ? 'before' : by);
     const c = this.built.critters[i];
     if (!c || !c.alive) return;
     c.alive = false;
     c.shadow?.destroy();
+    if (this.shows(by, c.sprite.x, c.sprite.y)) {
+      const eagle = c.spec.kind === 'eagle';
+      sound.play(eagle ? 'bopEagle' : 'bop', { volume: by === 'me' ? 1 : FRIEND });
+      if (eagle) this.lively.drift(c.sprite.x, c.sprite.y, 'feather');
+      this.lively.ring(c.sprite.x, c.sprite.y);
+      this.lively.burst(c.sprite.x, c.sprite.y);
+    }
     this.tweens.add({ targets: c.sprite, scaleY: 0.1, scaleX: 1.4, alpha: 0, duration: 260, onComplete: () => c.sprite.destroy() });
   }
 
@@ -770,6 +816,8 @@ export class PlayScene extends Phaser.Scene {
       if (f.texture.key === 'flag' && there) {
         f.setTexture('flag-on');
         this.checkpoint = { x: fx, y: fy === undefined ? H - 200 : fy - 60 };
+        sound.play('flag');
+        this.lively.burst(fx, (fy ?? GROUND_TOP) - 100);
         this.toast('🚩 Checkpoint!');
       }
     }
@@ -840,7 +888,7 @@ export class PlayScene extends Phaser.Scene {
       this.walkTimer += dt;
       p.setTexture(Math.floor(this.walkTimer / 150) % 2 ? 'player1' : 'player0');
     }
-    if (p.y > this.floorY + 100) this.toFlag(); // fell out of the world: back to the flag
+    if (p.y > this.floorY + 100) { this.toFlag(); sound.play('back'); } // fell out of the world: back to the flag
   }
 
   private updateCar(left: boolean, right: boolean, up: boolean) {
@@ -856,6 +904,7 @@ export class PlayScene extends Phaser.Scene {
     const wanted = flying && this.textures.exists('car-flying') ? 'car-flying' : 'car';
     if (c.texture.key !== wanted) c.setTexture(wanted);
     this.fireRockets(up);
+    sound.rumble(up);
     this.player.setPosition(c.x, c.y - 60);
   }
 
@@ -884,11 +933,14 @@ export class PlayScene extends Phaser.Scene {
       this.grabAfter = this.time.now + 300;
       this.byVine = this.onVine = this.vineTouch = false;
       p.setVelocityY(-this.phys().jump);
+      sound.play('jump');
     } else if (p.body!.blocked.down) {
       p.setVelocityY(-this.phys().jump);
+      sound.play('jump');
     } else if (this.airJumpsLeft > 0) {
       this.airJumpsLeft--;
       p.setVelocityY(-this.phys().airJumpPower);
+      sound.play('flap', { up: 2 * Math.max(0, Math.min(6, this.phys().airJumps - this.airJumpsLeft - 1)) });
       const puff = this.add.image(p.x, p.y + 50, 'puff');
       this.tweens.add({ targets: puff, y: puff.y + 40, alpha: 0, scale: 1.6, duration: 450, onComplete: () => puff.destroy() });
       if (!this.rides.riding) this.tweens.add({ targets: p, angle: p.flipX ? -360 : 360, duration: 350, onComplete: () => p.setAngle(0) });
@@ -903,11 +955,22 @@ export class PlayScene extends Phaser.Scene {
     this.heartPics = Array.from({ length: max }, (_, i) => this.add.image(this.scale.width - 40 - (max - 1 - i) * 42, 78, i < this.hearts ? 'heart' : 'heart-empty').setScrollFactor(0).setDepth(9));
   }
 
+  /** The heart you lost breaks in two, and the halves drop away. */
+  private crackHeart(i: number) {
+    const x = this.scale.width - 40 - (config.player.hearts - 1 - i) * 42;
+    for (const side of [-1, 1]) {
+      const half = this.add.image(x, 78, 'heart').setScrollFactor(0).setDepth(10);
+      half.setCrop(side < 0 ? 0 : half.width / 2, 0, half.width / 2, half.height);
+      this.tweens.add({ targets: half, x: x + side * 22, y: 150, angle: side * 50, alpha: 0, duration: 800, ease: 'Quad.easeIn', onComplete: () => half.destroy() });
+    }
+  }
+
   private hitLava() {
     if (this.driving || this.time.now < this.hurtUntil) return;
     this.hurtUntil = this.time.now + 1500;
     this.hearts--;
-    const p = this.player;
+    sound.play('lava');
+    this.crackHeart(this.hearts);
     if (this.hearts <= 0) {
       // out of hearts: back to the very start with all your hearts. Try again!
       this.hearts = config.player.hearts;
@@ -920,8 +983,8 @@ export class PlayScene extends Phaser.Scene {
     }
     this.drawHearts();
     this.toFlag();
-    this.cameras.main.shake(200, 0.01);
-    this.tweens.add({ targets: p, alpha: 0.2, duration: 120, yoyo: true, repeat: 5, onComplete: () => p.setAlpha(1) });
+    if (!calm.on()) this.cameras.main.shake(200, 0.01);
+    this.blink(5);
   }
 
   private toast(msg: string) {
@@ -937,21 +1000,25 @@ export class PlayScene extends Phaser.Scene {
     if (this.built.hasCar) this.player.setPosition(this.car.x - 200, this.car.y + 110);
     else this.player.setPosition((this.built.exit?.x ?? this.player.x) - 200, GROUND_TOP - 60); // no car here: land by the gate
     this.player.setVelocity(0, 0);
-    this.cameras.main.flash(280, 255, 255, 255);
+    if (!calm.on()) this.cameras.main.flash(280, 255, 255, 255);
     this.toast('✨ Whoosh! You took the daredevil way.');
   }
 
   private hopInOrOut() {
     if (!this.scene.isActive() || this.panelOpen || this.ending) return;
+    const was = this.driving || this.rides.riding;
     if (this.rides.riding) this.rides.hopOut();
     else if (this.nearCar || this.driving) this.toggleDriving();
     else if (this.rides.hopIn()) this.lively.burst(this.player.x, this.player.y);
+    const is = this.driving || this.rides.riding;
+    if (is !== was) sound.play(is ? 'hopIn' : 'hopOut');
   }
 
   private goInside() {
     if (!(this.nearCar || this.driving)) return;
     this.rides.hopOut();
     this.isInside = true;
+    sound.rumble(false);
     this.updateFriends(); // let friends see the 🏠 before the scene pauses
     for (const b of this.touchBtns) b.setVisible(false);
     this.touch = { left: false, right: false, up: false };
@@ -987,6 +1054,7 @@ export class PlayScene extends Phaser.Scene {
     this.follow();
     if (!this.driving) {
       this.fireRockets(false);
+      sound.rumble(false);
       this.player.setPosition(this.car.x - 200, this.car.y - 60).setVelocity(0, 0);
     }
   }

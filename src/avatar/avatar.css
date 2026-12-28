@@ -50,6 +50,12 @@ button { cursor: pointer; touch-action: manipulation; }
   flex: 1; min-height: 64px; padding: 0 16px; border: 2px solid var(--ink); border-radius: 14px;
   background: var(--card); font: 700 24px var(--hand); -webkit-user-select: text; user-select: text;
 }
+.who { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.who .name { flex: 1 1 240px; min-width: 0; }
+.name input { min-width: 0; }
+.calm { min-height: 80px; max-width: 170px; border: 2px solid var(--ink); border-radius: 16px; background: var(--card); padding: 6px 12px; display: grid; place-items: center; font-size: 18px; line-height: 1.15; }
+.calm small { font-size: 15px; }
+.calm[aria-pressed='true'] { background: var(--pick); box-shadow: var(--shadow); outline: 3px solid var(--ink); outline-offset: -5px; }
 .tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .tabs button {
   min-height: 80px; border: 2px solid var(--ink); border-radius: 16px; background: var(--card);

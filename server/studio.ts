@@ -56,7 +56,36 @@ const DAILY_LIMIT = () => Number(process.env.STUDIO_DAILY_LIMIT ?? 300);
 /** And per house, so one busy family cannot use up everybody's turns. */
 const HOUSE_LIMIT = () => Number(process.env.STUDIO_HOUSE_LIMIT ?? 150);
 let today = { day: '', count: 0, houses: new Map<string, number>() };
+/** Without the AI: answers a house may write down in a day. */
+const ANSWER_LIMIT = () => Number(process.env.STUDIO_ANSWER_LIMIT ?? 200);
+/** All drawings of one house together. A full disk would hurt every house. */
+const DRAWINGS_MB = () => Number(process.env.STUDIO_DRAWINGS_MB ?? 500);
+let answersToday = { day: '', houses: new Map<string, number>() };
 const MAX_BODY = 12 * 1024 * 1024;
+/** Longest message in a chat. It goes to the AI, which is paid by the word. */
+const MAX_WORDS = 4000;
+
+/** Read one of the house's files. No file yet = `none`; a broken one is an error, so an empty house is never saved over it. */
+function readJson(file: string, none: any): any {
+  let raw: string;
+  try { raw = fs.readFileSync(file, 'utf8'); } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return none;
+    throw e;
+  }
+  try { return JSON.parse(raw); } catch { throw new Error(`${file} is broken. Nothing was changed; put back a copy from a backup.`); }
+}
+
+/** Write all of it, or (disk full, power cut) none of it. */
+function writeJson(file: string, value: unknown) {
+  const tmp = `${file}.${process.pid}.tmp`;
+  try {
+    fs.writeFileSync(tmp, JSON.stringify(value, null, 2) + '\n');
+    fs.renameSync(tmp, file);
+  } catch (e) {
+    fs.rmSync(tmp, { force: true });
+    throw e;
+  }
+}
 
 // ---------- the safe list of game settings Claude may change ----------
 
@@ -80,7 +109,7 @@ const SETTINGS: Record<string, Rule & { about: string }> = {
 };
 
 export function readSettings(): Record<string, any> {
-  try { return JSON.parse(fs.readFileSync(SETTINGS_FILE(), 'utf8')); } catch { return {}; }
+  return readJson(SETTINGS_FILE(), {});
 }
 
 function changeSetting(key: string, raw: string): string {
@@ -109,7 +138,7 @@ function changeSetting(key: string, raw: string): string {
   let obj = settings;
   for (const p of parts.slice(0, -1)) obj = obj[p] ??= {};
   obj[parts.at(-1)!] = value;
-  fs.writeFileSync(SETTINGS_FILE(), JSON.stringify(settings, null, 2) + '\n'); // Vite reloads the game in dev
+  writeJson(SETTINGS_FILE(), settings); // Vite reloads the game in dev
   onDesignChange?.();
   return `Done: ${key} = ${JSON.stringify(value)}. It's in the game now.`;
 }
@@ -149,10 +178,8 @@ type Plan = { rooms: Room[]; box?: Room[]; changes?: Change[] };
 const slug = (s: string) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'room';
 
 export function readPlan(): Plan {
-  try {
-    const p = JSON.parse(fs.readFileSync(PLAN_FILE(), 'utf8'));
-    return { ...p, rooms: Array.isArray(p.rooms) ? p.rooms : [] };
-  } catch { return { rooms: [] }; }
+  const p = readJson(PLAN_FILE(), {});
+  return { ...p, rooms: Array.isArray(p.rooms) ? p.rooms : [] };
 }
 
 export function planRoom(input: Record<string, any>): string {
@@ -273,7 +300,7 @@ function buildSeconds(room: Pick<Room, 'size' | 'things'>) {
 }
 
 function writePlan(plan: Plan) {
-  fs.writeFileSync(PLAN_FILE(), JSON.stringify(plan, null, 2) + '\n');
+  writeJson(PLAN_FILE(), plan);
 }
 
 const buildTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -285,7 +312,9 @@ function scheduleBuild(id: string) {
   const room = readPlan().rooms.find((r) => r.id === id);
   if (!room?.build || room.build.status !== 'building') return;
   const wait = Math.max(0, new Date(room.build.ready).getTime() - Date.now());
-  buildTimers.set(key, setTimeout(() => finishBuild(id), wait)); // the timer stays in this house
+  buildTimers.set(key, setTimeout(() => { // the timer stays in this house
+    try { finishBuild(id); } catch (e) { console.warn(`[studio] room not finished: ${(e as Error).message}`); } // tried again at the next start
+  }, wait));
 }
 
 function finishBuild(id: string) {
@@ -300,7 +329,9 @@ function finishBuild(id: string) {
 
 /** Called once at startup, for every house: pick up rooms that were mid-build (or never built). */
 export function initBuilds() {
-  for (const id of houseIds()) inHouse(id, initHouse);
+  for (const id of houseIds()) {
+    try { inHouse(id, initHouse); } catch (e) { console.warn(`[studio] house ${id}: ${(e as Error).message}`); } // the other houses still open
+  }
 }
 
 function initHouse() {
@@ -344,12 +375,26 @@ function note(sessionId: string, designer: string | undefined, lines: string[]) 
   fs.appendFileSync(sessionFile(sessionId, designer), '\n' + lines.join('\n') + '\n');
 }
 
-function saveDrawing(sessionId: string, dataUrl: string): string | undefined {
-  const m = /^data:image\/(png|jpeg);base64,(.+)$/.exec(dataUrl);
-  if (!m) return;
-  fs.mkdirSync(DRAWINGS_DIR(), { recursive: true });
-  const name = `${safeId(sessionId)}-${Date.now().toString(36)}.${m[1] === 'jpeg' ? 'jpg' : 'png'}`;
-  fs.writeFileSync(path.join(DRAWINGS_DIR(), name), Buffer.from(m[2], 'base64'));
+/** The picture in a data: address, if it really is one (its first bytes say so). */
+function pictureIn(dataUrl: unknown): { type: 'png' | 'jpeg'; bytes: Buffer } | undefined {
+  const m = /^data:image\/(png|jpeg);base64,([A-Za-z0-9+/]+=*)$/.exec(typeof dataUrl === 'string' ? dataUrl : '');
+  if (!m) return undefined;
+  const bytes = Buffer.from(m[2], 'base64'), type = m[1] as 'png' | 'jpeg';
+  return bytes.subarray(0, type === 'png' ? 8 : 3).toString('hex') === (type === 'png' ? '89504e470d0a1a0a' : 'ffd8ff') ? { type, bytes } : undefined;
+}
+
+function saveDrawing(sessionId: string, dataUrl: unknown): string | undefined {
+  const picture = pictureIn(dataUrl);
+  if (!picture) return;
+  const dir = DRAWINGS_DIR();
+  fs.mkdirSync(dir, { recursive: true });
+  const used = fs.readdirSync(dir).reduce((sum, n) => sum + (fs.statSync(path.join(dir, n), { throwIfNoEntry: false })?.size ?? 0), 0);
+  if (used + picture.bytes.length > DRAWINGS_MB() * 1e6) {
+    console.warn(`[studio] house ${houseId()}: a drawing was not kept, its drawings folder is full (STUDIO_DRAWINGS_MB)`);
+    return;
+  }
+  const name = `${safeId(sessionId)}-${Date.now().toString(36)}.${picture.type === 'jpeg' ? 'jpg' : 'png'}`;
+  fs.writeFileSync(path.join(dir, name), picture.bytes);
   return `studio/${name}`;
 }
 
@@ -521,8 +566,21 @@ type ChatBody = { sessionId: string; designer?: string; turns: ChatTurn[]; /** t
 
 /** Hint on about one turn in four (and never on the very first), so Doodle teases sometimes, not always. */
 /** User turns in the whole conversation (not just the last 30 we forward to the model). */
-export const countUserTurns = (turns: { role: string }[] | undefined) => (turns ?? []).filter((t) => t.role === 'user').length;
+export const countUserTurns = (turns: { role: string }[] | undefined) => (Array.isArray(turns) ? turns : []).filter((t) => t?.role === 'user').length;
 export const hintOnTurn = (userTurns: number) => userTurns >= 3 && userTurns % 4 === 3;
+
+/** The end of a chat, as the browser sent it: only the child and Doodle speak, and nobody sends a whole book. */
+export const cleanTurns = (turns: unknown): ChatTurn[] => (Array.isArray(turns) ? turns : []).slice(-30)
+  .filter((t) => t && (t.role === 'user' || t.role === 'assistant'))
+  .map((t) => ({ role: t.role, text: String(t.text ?? '').slice(0, MAX_WORDS), ...(pictureIn(t.image) ? { image: t.image } : {}) }));
+
+function countAnswer(): boolean {
+  const day = new Date().toISOString().slice(0, 10);
+  if (answersToday.day !== day) answersToday = { day, houses: new Map() };
+  const mine = (answersToday.houses.get(houseId()) ?? 0) + 1;
+  answersToday.houses.set(houseId(), mine);
+  return mine <= ANSWER_LIMIT();
+}
 
 function countTurn() {
   const day = new Date().toISOString().slice(0, 10);
@@ -535,7 +593,7 @@ function countTurn() {
 
 async function chatTurn(body: ChatBody) {
   countTurn();
-  const turns = (body.turns ?? []).slice(-30);
+  const turns = cleanTurns(body.turns);
   const last = turns.at(-1);
   const drawing = last?.image ? saveDrawing(body.sessionId, last.image) : undefined;
   if (last?.role === 'user') {
@@ -657,6 +715,9 @@ export async function handleStudio(req: IncomingMessage, res: ServerResponse, su
     if (req.method === 'GET' && sub.startsWith('/status')) return send(res, 200, { ai: aiEnabled(), provider: provider(), settings: readSettings() });
     if (req.method !== 'POST') return send(res, 404, { error: 'not found' });
     body = await readBody(req);
+    if (!body || typeof body !== 'object') return send(res, 400, { error: 'not a request' });
+    body.designer = cleanName(body.designer); // it goes into Doodle's instructions and the notes
+    if (!pictureIn(body.image)) delete body.image;
     if (sub.startsWith('/chat')) {
       if (!aiEnabled()) return send(res, 404, { error: 'ai off' });
       return send(res, 200, await chatTurn(body));
@@ -675,9 +736,11 @@ export async function handleStudio(req: IncomingMessage, res: ServerResponse, su
       return send(res, status, data);
     }
     if (sub.startsWith('/answer')) {
+      if (!countAnswer()) return send(res, 429, { error: 'daily limit' });
       const drawing = body.drawing ? saveDrawing(body.sessionId, body.drawing) : undefined;
+      const words = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').slice(0, max);
       note(body.sessionId, body.designer, [
-        '', `## ${body.topic}: ${body.question}`, '', `> ${body.answer}`,
+        '', `## ${words(body.topic, 60)}: ${words(body.question, 300)}`, '', `> ${words(body.answer, MAX_WORDS)}`,
         ...(drawing ? ['', `![their drawing](../../../public/drawings/${drawing})`] : []),
       ]);
       return send(res, 200, { ok: true });
