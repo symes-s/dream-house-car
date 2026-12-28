@@ -7,6 +7,8 @@ import { MOMENTS, type Moment, type MomentName, type Note } from './moments.ts';
 export const MAX_AT_ONCE = 8;
 /** Seconds before the same sound may start again. */
 export const SAME_GAP = 0.06;
+/** Seconds between changes to the running water. */
+const WATER_EVERY = 0.08;
 const VOLUME = 0.7;
 const MUTE_KEY = 'dhg.mute';
 const OLD_COUCH_KEY = 'dhg.couchmobile.mute'; // before there was one mute for everything
@@ -31,6 +33,8 @@ export function createSoundMaker(env: Env) {
   let playing: (Voice & { gain: GainNode })[] = [];
   let rumbling = false;
   let rockets: GainNode | undefined;
+  let running: { gain: GainNode; tone: BiquadFilterNode } | undefined;
+  let wet = { loud: 0, rush: 0 }, wetAt = -1;
   const last = new Map<Moment, number>();
   const tell = new Set<(muted: boolean) => void>();
   const read = (k: string) => { try { return env.storage?.getItem(k) ?? null; } catch { return null; } };
@@ -144,6 +148,37 @@ export function createSoundMaker(env: Env) {
         }
         rockets.gain.setTargetAtTime(on ? 0.4 : 0, ctx.currentTime, on ? 0.06 : 0.12);
       } catch { /* fine */ }
+    },
+    /**
+     * Running water, for this frame. `loud` 0 to 1; `rush` 0 is a babbling river, 1 is racing down a slide.
+     * It fades away by itself when nobody asks any more, so leaving the room is enough. The loudest water wins.
+     */
+    water(loud: number, rush = 0) {
+      if (!(loud > 0) || mute || !ctx || !master || ctx.state !== 'running') return;
+      if (loud > wet.loud) wet = { loud, rush };
+      const now = ctx.currentTime;
+      if (now - wetAt < WATER_EVERY) return;
+      try {
+        if (!running) {
+          const s = ctx.createBufferSource(), tone = ctx.createBiquadFilter(), gain = ctx.createGain();
+          s.buffer = noise(ctx);
+          s.loop = true;
+          tone.type = 'bandpass';
+          gain.gain.value = 0;
+          s.connect(tone).connect(gain).connect(master);
+          s.start();
+          running = { gain, tone };
+        }
+        const { gain, tone } = running;
+        // it never sits still: that is what makes it sound like water and not like wind
+        const babble = 1 + 0.32 * Math.sin(now * 5.3) + 0.24 * Math.sin(now * 13.7 + 1);
+        tone.frequency.setTargetAtTime((520 + wet.rush * 900) * babble, now, 0.05);
+        gain.gain.cancelScheduledValues(now);
+        gain.gain.setTargetAtTime(Math.min(1, wet.loud) * (0.1 + wet.rush * 0.22), now, 0.12);
+        gain.gain.setTargetAtTime(0, now + WATER_EVERY * 4, 0.15);
+      } catch { /* fine */ }
+      wetAt = now;
+      wet = { loud: 0, rush: 0 };
     },
     /** For long sounds, like an engine hum: plug into the same volume. */
     plug: () => (ctx && master ? { ctx, out: master } : undefined),

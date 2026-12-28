@@ -6,6 +6,7 @@ import { realRoomKey } from '../../rooms-known.ts';
 import { Batch } from '../finish';
 import { glossy } from '../style';
 import { makeWater } from '../water';
+import { sound } from '../../sound/sound';
 import { SLIDE, makeSlide } from '../slide.ts';
 import type { River } from '../river.ts';
 import { loft, shared, sided } from './_lbw-util';
@@ -127,6 +128,7 @@ export function riverSlide(kit: RoomKit, river: River, hooks: { busy: () => bool
   kit.frame((dt, _now, player) => {
     me = player;
     stream.flow(dt, dt * 2.6);
+    if (down) sound.water(1, 1);
     if (first && arriving) whoosh(v({ ...slide.at(0), y: slide.at(0).y + SLIDE.eyes }));
     first = false;
   });

@@ -10,7 +10,7 @@ export const POWERS: Record<Power, string> = {
   start: 'a zoom start', bubble: 'a bubble that saves you from one bump', zoom: 'extra zoom',
 };
 
-export type Snack = { id: string; name: string; icon: string; power: Power; /** how it looks on the deck */ parts: Part[] };
+export type Snack = { id: string; name: string; icon: string; power: Power; /** you slurp it, you do not munch it */ drink?: boolean; /** how it looks on the deck */ parts: Part[] };
 export type SnackBoat = {
   driver: { name: string; parts: Part[] };
   color: string;

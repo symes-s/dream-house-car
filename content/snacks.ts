@@ -27,7 +27,7 @@ export const snackBoat: SnackBoat = {
       { s: 'cylinder', x: -0.55, y: 0.55, z: -0.2, w: 0.025, h: 0.08, d: 0.025, c: '#7a4b2a' },
     ] },
     { id: 'melon', name: 'Melon', icon: '🍈', power: 'bubble', parts: [{ s: 'ball', x: -0.2, y: 0.36, z: -0.2, w: 0.32, h: 0.28, d: 0.28, c: '#7bd66b' }] },
-    { id: 'juice', name: 'Juice', icon: '🧃', power: 'zoom', parts: [
+    { id: 'juice', name: 'Juice', icon: '🧃', power: 'zoom', drink: true, parts: [
       { s: 'box', x: 0.17, y: 0.36, z: -0.2, w: 0.15, h: 0.24, d: 0.12, c: '#ffb020' },
       { s: 'cylinder', x: 0.2, y: 0.58, z: -0.2, w: 0.025, h: 0.12, d: 0.025, c: '#ffffff' },
     ] },

@@ -71,6 +71,32 @@ export const MOMENTS = {
   levelDone: { rare: true, notes: [[523, 0, 0.14], [523, 0.15, 0.1], [659, 0.27, 0.14], [784, 0.42, 0.16], [1047, 0.6, 0.7], [784, 0.6, 0.7], [659, 0.6, 0.7]].map(([f, at, dur]): Note => ({ f, at, dur, vol: 0.15 })) },
   /** The lift is here. */
   ding: { rare: true, notes: [{ f: 880, dur: 0.7, vol: 0.3, wave: 'sine' }, { f: 1320, at: 0.18, dur: 0.7, vol: 0.3, wave: 'sine' }] },
+  /** "Plish": you patted the water. */
+  splash: { notes: [{ f: 1500, to: 500, dur: 0.22, vol: 0.38, wave: 'noise' }, { f: 520, to: 900, at: 0.08, dur: 0.07, vol: 0.07, wave: 'sine' }, { f: 700, to: 1200, at: 0.17, dur: 0.06, vol: 0.05, wave: 'sine' }] },
+  /** "Ker-SPLOOSH", then the drops come down. */
+  splashBig: { rare: true, notes: [
+    { f: 160, to: 60, dur: 0.2, vol: 0.3, wave: 'sine' }, { f: 900, to: 280, dur: 0.55, vol: 0.44, wave: 'noise' }, { f: 3200, to: 1400, at: 0.06, dur: 0.7, vol: 0.16, wave: 'noise' },
+    ...[0.42, 0.55, 0.64, 0.8, 0.93].map((at, i): Note => ({ f: 620 + ((i * 37) % 5) * 110, to: 1100 + ((i * 37) % 5) * 130, at, dur: 0.06, vol: 0.06, wave: 'sine' })),
+  ] },
+  /** "Nom nom nom", and a gulp. */
+  munch: { rare: true, notes: [
+    ...[0, 0.19, 0.38].flatMap((at, i): Note[] => [{ f: 1900 - i * 250, to: 900, at, dur: 0.07, vol: 0.3, wave: 'noise' }, { f: 210 - i * 15, to: 130, at, dur: 0.1, vol: 0.16 }]),
+    { f: 300, to: 95, at: 0.62, dur: 0.13, vol: 0.24, wave: 'sine' },
+  ] },
+  /** "Shhhlurp", and a gulp. */
+  slurp: { rare: true, notes: [
+    ...[0, 0.1, 0.2, 0.3, 0.4].map((at, i): Note => ({ f: 700 + i * 260, to: 1000 + i * 300, at, dur: 0.09, vol: 0.42, wave: 'noise' })),
+    { f: 240, to: 620, dur: 0.48, vol: 0.06, wave: 'sine' }, { f: 300, to: 95, at: 0.62, dur: 0.13, vol: 0.24, wave: 'sine' },
+  ] },
+  /** "Glug, glug... glug... glorrrp": the river stops. Slower and lower until the water stands still. */
+  gurgle: { rare: true, notes: [
+    ...[0, 0.15, 0.32, 0.53, 0.79, 1.09].map((at, i): Note => ({ f: 190 - i * 17, to: 430 - i * 42, at, dur: 0.1 + i * 0.008, vol: 0.24, wave: 'sine' })),
+    { f: 230, to: 62, at: 1.24, dur: 0.36, vol: 0.26, wave: 'sine' }, { f: 420, to: 130, dur: 1.5, vol: 0.1, wave: 'noise' },
+  ] },
+  /** Blub, blub, blub: under water. */
+  bubbles: { rare: true, notes: [0.3, 0.48, 0.6, 0.85, 1.05, 1.15, 1.4, 1.58, 1.72].map((at, i): Note => ({ f: 170 + ((i * 53) % 7) * 34, to: 380 + ((i * 53) % 7) * 70, at, dur: 0.09, vol: 0.15, wave: 'sine' })) },
+  /** "PFFFT!", and the duck squeaks. */
+  popUp: { rare: true, notes: [{ f: 2600, to: 900, dur: 0.35, vol: 0.36, wave: 'noise' }, { f: 780, to: 1250, at: 0.42, dur: 0.09, vol: 0.13, wave: 'triangle' }, { f: 1150, to: 720, at: 0.54, dur: 0.13, vol: 0.13, wave: 'triangle' }] },
 } satisfies Record<string, Moment>;
 
 export type MomentName = keyof typeof MOMENTS;

@@ -12,6 +12,7 @@ import { riverSlide } from './river-slide';
 import { STOP, dip, pace, stopping, wobble } from '../river-stop.ts';
 import { duck, underwater } from './river-dunk';
 import { glossy } from '../style';
+import { sound } from '../../sound/sound';
 import { makeWater } from '../water';
 import { makeBurst, put, rand, shared } from './_lbw-util';
 
@@ -131,6 +132,7 @@ export const lazyRiver: Furnisher = (kit) => {
     mat: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.15, transparent: true, opacity: 0.85 }),
   });
   const splash = (x: number, z: number, big: number) => {
+    sound.play(big > 1 ? 'splashBig' : 'splash', { volume: big > 1 ? Math.min(1, big / 2 + 0.1) : 1 });
     for (let i = 0; i < some(Math.round(30 * big)); i++) {
       const a = Math.random() * Math.PI * 2, s = rand(0.9, 2);
       drops.emit(x + Math.cos(a) * 0.75, RIVER.water, z + Math.sin(a) * 0.75, Math.cos(a) * s, rand(1.4, 3.2) * big, Math.sin(a) * s, 1, rand(0.03, 0.07), '#c8efff');
@@ -152,6 +154,7 @@ export const lazyRiver: Furnisher = (kit) => {
   const munch = (s: Snack) => {
     if (visit.left <= 0 || eaten.includes(s.id)) return;
     eaten.push(s.id);
+    sound.play(s.drink ? 'slurp' : 'munch');
     kit.toast(eat(s.power) ? `Yum! ${s.icon} You get ${POWERS[s.power]} in your next race!` : `Yum! ${s.icon} You already have ${POWERS[s.power]} for your next race.`);
     offer();
   };
@@ -162,6 +165,8 @@ export const lazyRiver: Furnisher = (kit) => {
   const eyes = RIVER.water + RIVER.eyes;
   // the river stops now and then, and in you go: `fall` is true from when it stops until it flows again
   let stop: number | undefined, fall = false, since = 0;
+  /** How well you hear the river: 1 on it, less and less as you walk away. */
+  let near = 0;
   const under = underwater(kit), friend = duck();
   friend.visible = false;
   kit.group.add(friend);
@@ -169,13 +174,14 @@ export const lazyRiver: Furnisher = (kit) => {
   const watchRiver = () => {
     const was = stop;
     stop = stopping(Date.now());
+    if (stop !== undefined && was === undefined && stop < 0.5 && near > 0.15) sound.play('gurgle', { volume: near });
     if (stop === undefined || !me) { fall = false; return; }
     const p = whereAmI(), passed = (t: number) => (was ?? 0) < t && stop! >= t;
     // the boat has hold of you, or you have only just got in: you stay dry
     if (was === undefined && stop < 1 && visit.left <= 0 && time - since > 1500) { fall = true; kit.toast('Glug… glug… uh-oh. The river stopped!'); }
     if (!fall) return;
-    if (passed(STOP.under)) splash(p.x, p.z, 2);
-    if (passed(STOP.up)) { splash(p.x, p.z, 1.6); friend.visible = true; kit.toast('PFFFT! Ha ha! You fell in! And you found a duck.'); }
+    if (passed(STOP.under)) { splash(p.x, p.z, 2); sound.play('bubbles'); }
+    if (passed(STOP.up)) { splash(p.x, p.z, 1.6); sound.play('popUp'); friend.visible = true; kit.toast('PFFFT! Ha ha! You fell in! And you found a duck.'); }
   };
   const out = { x: cx + sx, z: sz };
   const whereAmI = () => { const p = river.at(me!.s, me!.u); return { x: cx + p.x, z: p.z }; };
@@ -234,7 +240,9 @@ export const lazyRiver: Furnisher = (kit) => {
   kit.frame((dt, now, player) => {
     at = player;
     time = now;
+    near = me ? 1 : Math.max(0, 1 - Math.max(0, river.nearest(player.x - cx, player.z).far - half) / 5);
     watchRiver();
+    if (!slide?.riding() && !(me && fall && dip(stop) > 0.5)) sound.water(near * pace(stop)); // no current, no babble
     under(me && fall ? dip(stop) : 0, now, player, calm.on());
     const run = pace(stop);
     wet.flow(dt, dt * run * RIVER.speed);

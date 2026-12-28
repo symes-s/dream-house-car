@@ -1,5 +1,16 @@
 # What is new
 
+## 0.1.4 (2026-12-27)
+
+New sounds. Levels play just as before.
+
+- **Water sounds**: the river babbles, slides whoosh, waterfalls get louder as you come near, and the giant bucket goes SPLOOSH.
+- **Snack sounds**: food goes "nom nom nom". For a slurp, add `drink: true` to a snack in your `content/snacks.ts`.
+- **The river gurgles** before it stops, so you can hear the dunk coming.
+- You can replace any of them in `content/sounds.ts`: `splash`, `splashBig`, `munch`, `slurp`, `gurgle`, `bubbles` and `popUp`.
+
+**To update from 0.1.2 or 0.1.3:** keep the files listed under 0.1.2 below and take everything else from this version. There is nothing new to copy into `content/`. Coming from an older version? Follow the steps under 0.1.2, and please do: it has safety fixes.
+
 ## 0.1.3 (2026-12-27)
 
 Only the looks changed: levels play just as before.

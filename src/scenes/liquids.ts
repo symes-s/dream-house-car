@@ -5,6 +5,7 @@
 import Phaser from 'phaser';
 import { LAVA_H } from '../art/liquids';
 import { calm, some } from '../calm';
+import { sound } from '../sound/sound';
 
 type Pool = { x: number; w: number; top: number; front: Phaser.GameObjects.TileSprite; back: Phaser.GameObjects.TileSprite; glow: Phaser.GameObjects.Image; wait: number; ember: number; bubbles: { pic: Phaser.GameObjects.Image; age: number; size: number }[] };
 type Fall = { x: number; top: number; h: number; sheet: Phaser.GameObjects.TileSprite; streaks: Phaser.GameObjects.TileSprite; foam: Phaser.GameObjects.Image[]; wait: number; hot: boolean };
@@ -92,6 +93,7 @@ export class Liquids {
     }
     for (const f of this.falls) {
       if (!seen(f.x - 130, f.x + 130, f.top - 20, f.top + f.h + 40)) continue;
+      sound.water(0.8 * Math.max(0, 1 - Math.abs(f.x - v.centerX) / 750), 0.35);
       f.sheet.tilePositionY = -t * 0.13;
       f.streaks.tilePositionY = -t * 0.3;
       f.foam.forEach((g, i) => { g.y = f.top + f.h - 2 + Math.sin(t / 190 + i * 1.9) * 2.5; g.scaleY = g.scaleX * (1 + Math.sin(t / 260 + i * 2.3) * 0.09); });

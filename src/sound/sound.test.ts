@@ -4,6 +4,7 @@ import test from 'node:test';
 import { MOMENTS, type Moment, type MomentName } from './moments.ts';
 import { MAX_AT_ONCE, SAME_GAP, createSoundMaker, pickVoice } from './sound.ts';
 import { DRAGON } from '../creatures.ts';
+import { STOP } from '../three/river-stop.ts';
 import { createSound } from '../three/couch/sound.ts';
 
 /** A pretend browser: remembers what was played and how loud. */
@@ -123,8 +124,38 @@ test('the dragon can be heard coming: breathing in lasts until the fire, and the
 });
 
 test('the game really uses every sound', () => {
-  const code = ['src/scenes/PlayScene.ts', 'src/scenes/dragon.ts', 'src/scenes/lively.ts', 'src/three/rooms/lift-ride.ts'].map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+  const code = ['src/scenes/PlayScene.ts', 'src/scenes/dragon.ts', 'src/scenes/lively.ts', 'src/three/rooms/lift-ride.ts', 'src/three/rooms/lazy-river.ts'].map((f) => fs.readFileSync(f, 'utf8')).join('\n');
   for (const name of Object.keys(MOMENTS)) assert.ok(code.includes(`'${name}'`), name);
+});
+
+test('the river gurgles until the water stands still, and the bubbles stop before you pop up', () => {
+  const long = (m: Moment) => Math.max(...m.notes.map((n) => (n.at ?? 0) + n.dur));
+  assert.ok(Math.abs(long(MOMENTS.gurgle) - STOP.still) < 0.01);
+  assert.ok(long(MOMENTS.bubbles) <= STOP.up - STOP.under);
+});
+
+test('running water plays while it is asked for, the loudest wins, and it fades by itself', () => {
+  const p = pretend();
+  p.maker.water(1); // before the first tap: nothing, and no crash
+  p.maker.unlock();
+  p.maker.water(0);
+  assert.equal(p.started.length, 0);
+  p.maker.water(0.5);
+  const g = p.ctx.gains.at(-1).gain;
+  assert.equal(p.started.length, 1);
+  assert.ok(g.top > 0);
+  assert.equal(g.value, 0, 'the last thing it is told is to fade away');
+  p.maker.water(1, 1);
+  p.maker.water(0.1);
+  p.ctx.currentTime += 0.1;
+  p.maker.water(0.1);
+  assert.ok(g.top > 0.3, 'the loud one is not lost');
+  assert.equal(p.started.length, 1);
+  const top = g.top = 0;
+  p.maker.setMuted(true);
+  p.ctx.currentTime += 1;
+  p.maker.water(1);
+  assert.equal(g.top, top, 'silent when muted');
 });
 
 test('the rockets rumble while they burn, and stop', () => {

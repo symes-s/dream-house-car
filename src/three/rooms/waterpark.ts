@@ -3,6 +3,7 @@ import type { Furnisher } from './kit';
 import { glossy } from '../style';
 import { cyl, loft, makeBurst, put, rand, ring, shared, sided, sphere } from './_lbw-util';
 import { makeWater } from '../water';
+import { sound } from '../../sound/sound';
 
 /**
  * Waterpark: a pool, a tower with a rope ladder and a giant twisty water slide into the pool,
@@ -95,6 +96,7 @@ export const waterpark: Furnisher = (kit) => {
 
   /** Something landed in the pool at (x, z): ripples, drops and bigger waves. */
   const poolSplash = (x: number, z: number, big = 1) => {
+    sound.play('splashBig');
     ripple(x, z);
     ripple(x, z, 0.18);
     ripple(x, z, 0.36);
@@ -303,7 +305,7 @@ export const waterpark: Furnisher = (kit) => {
   // ---------- doing things ----------
   let pl: THREE.Vector3 | undefined;
   let onDeck = false;
-  let busy = false;
+  let busy = false, sliding = false, poured = false;
   const inTower = (p: THREE.Vector3) => Math.abs(p.x - tx) < TS / 2 + 0.15 && Math.abs(p.z - tz) < TS / 2 + 0.15;
 
   kit.use({
@@ -338,8 +340,9 @@ export const waterpark: Furnisher = (kit) => {
         path.push(new THREE.Vector3(p.x, p.y + 0.8, p.z));
       }
       path.push(new THREE.Vector3(pcx - 0.6, 1.6, pcz - 0.9));
+      sliding = true;
       kit.ride(path, 5.5, () => {
-        busy = false;
+        busy = sliding = false;
         onDeck = false;
         kit.lift(0);
         poolSplash(pcx - 0.6, pcz - 0.9, 1.4);
@@ -390,6 +393,7 @@ export const waterpark: Furnisher = (kit) => {
 
     // moving water on the slide
     stream.flow(dt, dt * 2.2);
+    if (sliding) sound.water(1, 1);
     pool.flow(dt, 0);
 
     // pool waves
@@ -456,7 +460,11 @@ export const waterpark: Furnisher = (kit) => {
       warned = true;
       kit.toast('Uh oh... the giant bucket is about to tip!');
     }
+    const hear = Math.max(0, 1 - Math.hypot(dx, dz) / 9);
+    if (pouring && !poured && hear > 0.1) sound.play('splashBig', { volume: hear });
+    poured = pouring;
     if (pouring) {
+      sound.water(hear * level, 0.8);
       // water from the lip of the bucket
       acc += dt * 150;
       const lipY = 0.45 * Math.cos(angle) - 0.65 * Math.sin(angle);
