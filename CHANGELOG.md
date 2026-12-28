@@ -1,5 +1,16 @@
 # What is new
 
+## 0.1.3 (2026-12-27)
+
+Only the looks changed: levels play just as before.
+
+- **Prettier lava and waterfalls**: the lava glows and bubbles, and waterfalls have foam and mist. It hurts in the same places as before.
+- **Shimmering water** in the Lazy River, its slide and the Waterpark.
+- **Dragon fire**: sparks before, flames in each dragon's own colour, and smoke after. A dragon who is your friend breathes hearts.
+- If your own drawings replace `lava` or `dragon-fire`, they still do. `decor-waterfall` and `decor-splash` are gone: waterfalls use `fall-sheet`, `fall-streaks`, `fall-foam` and `fall-pool` now.
+
+**To update from 0.1.2:** keep the files listed under 0.1.2 below and take everything else from this version. There is nothing new to copy into `content/`. Coming from an older version? Follow the steps under 0.1.2, and please do: it has safety fixes.
+
 ## 0.1.2 (2026-12-27)
 
 **If your game is on the internet, please update.** In earlier versions a stranger, even without a card, could make the server crash.

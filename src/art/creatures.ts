@@ -2,6 +2,7 @@
  * Eagles, dragons, the hidden desert rides and what they hide behind (decision 0025). Our own drawings, in the same
  * crayon as everything else. Every key can be replaced by a kid's drawing in public/drawings/drawings.json.
  */
+import { drawFire } from './fire';
 import type Phaser from 'phaser';
 import { DRAGON_COLORS, type DragonColor, type RideKind } from '../creatures';
 import { clump, makeTexture, mix, pen, scribble, type Blob, type DrawFn } from './sketch';
@@ -125,15 +126,6 @@ function drawDragon(scene: Phaser.Scene, color: DragonColor, pose: (typeof DRAGO
     }
     ctx.restore();
   }, { grain: 0.18, shade: 0.14, sticker: 2 });
-}
-
-/** Flames from the mouth outwards, pointing right. */
-function drawFire(scene: Phaser.Scene) {
-  makeTexture(scene, 'dragon-fire', 350, 140, (rc) => {
-    rc.path('M 4 66 Q 60 34 120 38 Q 150 8 176 30 Q 214 4 232 28 Q 276 8 280 38 Q 330 40 344 72 Q 326 92 336 110 Q 296 108 280 128 Q 240 112 214 130 Q 180 112 150 122 Q 110 102 4 78 Z', solid('#ff8a2e', '#d8402a', 3));
-    rc.path('M 20 70 Q 90 52 140 56 Q 176 38 200 54 Q 240 38 256 60 Q 296 62 304 80 Q 280 90 262 104 Q 220 96 190 104 Q 130 96 20 76 Z', solid('#ffc93c', '#ff9a2e', 1.5));
-    rc.path('M 40 72 Q 110 62 160 70 Q 210 62 240 78 Q 200 90 150 86 Q 100 84 40 75 Z', solid('#fff6c0', '#fff6c0', 1));
-  }, { grain: 0.12 });
 }
 
 /** One piece of the dragon's thorny wall. It repeats upwards for ever, so it is plain nobody goes over it. */

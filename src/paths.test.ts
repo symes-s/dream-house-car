@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { critterAt, isBop, moverAt, moverVelocity, pingPong } from './paths.ts';
+import { critterAt, isBop, joined, moverAt, moverVelocity, pingPong } from './paths.ts';
 
 const near = (a: number, b: number, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} vs ${b}`);
 
@@ -73,4 +73,10 @@ test('moverDrive snaps when far off the path and clamps the pull otherwise', asy
   const v = moverVelocity(m, 3);
   assert.equal(near.snap, false);
   assert.ok(Math.abs(near.vx - v.x) <= 60 + 1e-9);
+});
+
+test('lava holes side by side are one pool', () => {
+  assert.deepEqual(joined([7, 8, 15, 16, 17, 24]), [[7, 2], [15, 3], [24, 1]]);
+  assert.deepEqual(joined([9, 8, 8]), [[8, 2]]);
+  assert.deepEqual(joined([]), []);
 });

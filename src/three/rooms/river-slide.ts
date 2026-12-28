@@ -5,20 +5,21 @@ import { roomHeight } from '../floors.ts';
 import { realRoomKey } from '../../rooms-known.ts';
 import { Batch } from '../finish';
 import { glossy } from '../style';
+import { makeWater } from '../water';
 import { SLIDE, makeSlide } from '../slide.ts';
 import type { River } from '../river.ts';
 import { loft, shared, sided } from './_lbw-util';
 
 /**
  * The tower and the long slide into the Lazy River (decision 0035). Its shape is in ../slide.ts.
- * `water` is the river's painted water; `land` puts you in a tube on the river.
+ * `land` puts you in a tube on the river.
  */
 export type SlideKit = { riding: () => boolean };
 
 /** Somebody has just gone into the slide on the floor above: the river room carries them on down when it is built. */
 let fromAbove = false;
 
-export function riverSlide(kit: RoomKit, river: River, water: THREE.Texture, hooks: { busy: () => boolean; setBusy: (b: boolean) => void; land: (s: number) => void }): SlideKit {
+export function riverSlide(kit: RoomKit, river: River, hooks: { busy: () => boolean; setBusy: (b: boolean) => void; land: (s: number) => void }): SlideKit {
   const { cx, w } = kit, slide = makeSlide(w, river), { tower } = slide, still = new Batch(), mat4 = () => new THREE.Matrix4();
   const arriving = fromAbove;
   fromAbove = false;
@@ -62,9 +63,8 @@ export function riverSlide(kit: RoomKit, river: River, water: THREE.Texture, hoo
     const p = slide.at(d), q = slide.at(d ? d - 0.1 : 0.1), l = Math.hypot(q.x - p.x, q.z - p.z);
     for (const k of [-H, H]) still.add(new THREE.SphereGeometry(0.075, 12, 10), glossy('#ffd23f'), mat4().makeTranslation(cx + p.x + ((q.z - p.z) / l) * k, p.y + SLIDE.side, p.z - ((q.x - p.x) / l) * k));
   }
-  const stream = water.clone();
-  stream.repeat.set(1, 0.5);
-  const wet = new THREE.Mesh(loft(curve, [[-0.3, 0.085], [0, 0.045], [0.3, 0.085]], segs, 2.4), new THREE.MeshPhysicalMaterial({ map: stream, side: THREE.DoubleSide, roughness: 0.12, clearcoat: 1 }));
+  const stream = makeWater({ long: slide.long, across: 0.62, ripple: 0.6, side: THREE.DoubleSide });
+  const wet = new THREE.Mesh(loft(curve, [[-0.3, 0.085], [0, 0.045], [0.3, 0.085]], segs, curve.getLength()), stream.material);
   wet.userData.noShadow = true;
   kit.group.add(wet);
   // poles on the island hold it up
@@ -126,7 +126,7 @@ export function riverSlide(kit: RoomKit, river: River, water: THREE.Texture, hoo
   let first = true;
   kit.frame((dt, _now, player) => {
     me = player;
-    stream.offset.x -= dt * 1.1;
+    stream.flow(dt, dt * 2.6);
     if (first && arriving) whoosh(v({ ...slide.at(0), y: slide.at(0).y + SLIDE.eyes }));
     first = false;
   });

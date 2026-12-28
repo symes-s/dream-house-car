@@ -39,12 +39,16 @@ export const DRAGON = { stroll: 3, puff: 1.4, fire: 1.7, tired: 2.8, speed: 90 }
 const DRAGON_CYCLE = DRAGON.stroll + DRAGON.puff + DRAGON.fire + DRAGON.tired;
 export type DragonMood = 'stroll' | 'puff' | 'fire' | 'tired';
 
-export function dragonAt(d: DragonSpec, t: number): { x: number; dir: 1 | -1; mood: DragonMood } {
+/** `into`: seconds since this mood began. */
+export type DragonNow = { x: number; dir: 1 | -1; mood: DragonMood; into: number };
+
+export function dragonAt(d: DragonSpec, t: number): DragonNow {
   const turn = Math.floor(t / DRAGON_CYCLE), p = t - turn * DRAGON_CYCLE;
   // it stands still while it puffs, breathes fire and rests
   const at = critterAt({ x: d.x, range: d.range, speed: DRAGON.speed }, turn * DRAGON.stroll + Math.min(p, DRAGON.stroll));
   const mood = p < DRAGON.stroll ? 'stroll' : p < DRAGON.stroll + DRAGON.puff ? 'puff' : p < DRAGON_CYCLE - DRAGON.tired ? 'fire' : 'tired';
-  return { ...at, mood };
+  const began = { stroll: 0, puff: DRAGON.stroll, fire: DRAGON.stroll + DRAGON.puff, tired: DRAGON_CYCLE - DRAGON.tired }[mood];
+  return { ...at, mood, into: p - began };
 }
 
 export const DRAGON_HEARTS = 3;
@@ -62,6 +66,18 @@ export const touches = (a: Box, b: Box) => a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < 
 export function fireBox(x: number, feet: number, dir: 1 | -1): Box {
   const a = x + dir * FIRE.from, b = a + dir * FIRE.reach;
   return { x1: Math.min(a, b), x2: Math.max(a, b), y1: feet - FIRE.h, y2: feet };
+}
+
+/** One puff of flame, `k` from its mouth (0) to the far end (1): out from the dragon, up from the ground, how round. It fills `fireBox`. */
+export function flameAt(k: number): { out: number; up: number; r: number } {
+  const fan = Math.min(1, k / 0.42);
+  return { out: 142 + 232 * k, up: 55 + 60 * (1 - fan) ** 2, r: 12 + 46 * fan ** 0.8 };
+}
+/** Which part of the flames is there. They leap out just before they burn you and never after, so what you see is fair. */
+export function flamesOut({ mood, into }: DragonNow): { from: number; to: number } | undefined {
+  if (mood === 'fire') return { from: 0, to: 1 };
+  if (mood === 'puff' && into > DRAGON.puff - 0.16) return { from: 0, to: 1 - (DRAGON.puff - into) / 0.16 };
+  if (mood === 'tired' && into < 0.25) return { from: into / 0.25, to: 1 };
 }
 
 // ---------------------------------------------------------------- rides

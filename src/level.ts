@@ -8,7 +8,8 @@ import type Phaser from 'phaser';
 import { CAR_ROOM } from './art/car-model';
 import { eagleAt, type DragonSpec, type RideSpec } from './creatures';
 import type { GemColor } from './gems';
-import { critterAt, moverDrive, type CritterSpec, type MoverSpec } from './paths';
+import { Liquids } from './scenes/liquids';
+import { critterAt, joined, moverDrive, type CritterSpec, type MoverSpec } from './paths';
 import { hashString, isCave, lookFor, rng, scatterDecor, type Look } from './theme';
 
 export type Cloud = { x: number; y: number };
@@ -119,6 +120,7 @@ export type BuiltDoor = { id: string; color: GemColor; sprite: Phaser.Physics.Ar
 export type BuiltLevel = {
   solid: Phaser.Physics.Arcade.StaticGroup;
   lava: Phaser.Physics.Arcade.StaticGroup;
+  liquids: Liquids;
   /** On levels without the car this is hidden, switched off and parked far away. */
   car: Phaser.Physics.Arcade.Sprite;
   hasCar: boolean;
@@ -162,6 +164,7 @@ export function buildLevel(scene: Phaser.Scene, level: Level, opts: { withCar?: 
   const cave = isCave(look);
   const lamps: Lamp[] = [];
   const solid = scene.physics.add.staticGroup();
+  const liquids = new Liquids(scene);
 
   // Plants first, so everything else draws in front of them.
   if (jungle) {
@@ -171,10 +174,8 @@ export function buildLevel(scene: Phaser.Scene, level: Level, opts: { withCar?: 
       if (!['pillar', 'bones', 'scrap-tower', 'cactus'].includes(d.kind)) scene.tweens.add({ targets: plant, angle: { from: -0.9, to: 0.9 }, duration: 2600 + (d.x % 900), yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     }
     for (const w of level.waterfalls ?? []) {
-      const fall = scene.add.tileSprite(w.x, w.top, 120, w.h, 'decor-waterfall').setOrigin(0.5, 0).setDepth(-5);
-      scene.tweens.add({ targets: fall, tilePositionY: -200, duration: 1600, repeat: -1 });
-      scene.add.image(w.x, w.top, 'decor-splash').setScale(0.75).setDepth(-4);
-      scene.add.image(w.x, w.top + w.h, 'decor-splash').setOrigin(0.5, 0.7).setDepth(-4);
+      const cell = Math.floor(w.x / CELL);
+      liquids.waterfall(w.x, w.top, w.h, (level.lava ?? level.groundGaps ?? []).includes(cell) && !level.noLava?.includes(cell));
     }
   }
   const groundKey = jungle ? `ground-${look}` : 'ground';
@@ -203,21 +204,23 @@ export function buildLevel(scene: Phaser.Scene, level: Level, opts: { withCar?: 
   // Lava sits in the holes, unless the level says a hole is just a long fall.
   const noLava = new Set(level.noLava ?? []);
   const lava = scene.physics.add.staticGroup();
-  for (const i of level.lava ?? [...gaps]) {
-    if (noLava.has(i)) continue;
+  const herLava = !!scene.cache.json.get('drawings')?.lava; // her own drawing is used as it is
+  const hot = (level.lava ?? [...gaps]).filter((i) => !noLava.has(i));
+  for (const i of hot) {
     const l = lava.create(i * CELL + CELL / 2, H - 30, 'lava') as Phaser.Physics.Arcade.Sprite;
     l.body!.setSize(190, 40).setOffset(5, 20);
-    l.setVisible(!!scene.cache.json.get('drawings')?.lava);
-    if (!l.visible) flow(scene, scene.add.tileSprite(i * CELL, H, CELL, 60, 'lava').setOrigin(0, 1));
+    l.setVisible(herLava);
   }
+  if (!herLava) for (const [i, n] of joined(hot)) liquids.lava(i * CELL, H - 60, n * CELL, 60);
 
   if (level.rocks?.length) buildRocks(scene, level, look, solid);
   for (const p of level.lavaPools ?? []) {
-    const pool = scene.add.tileSprite(p.x, p.y + p.h, p.w, Math.min(p.h, 80), 'lava').setOrigin(0, 1).setDepth(-1);
+    const deep = Math.min(p.h, 80);
+    if (herLava) flow(scene, scene.add.tileSprite(p.x, p.y + p.h, p.w, deep, 'lava').setOrigin(0, 1).setDepth(-1));
+    else liquids.lava(p.x, p.y + p.h - deep, p.w, deep, -1);
     const zone = scene.add.zone(p.x + p.w / 2, p.y + 25 + (p.h - 25) / 2, p.w - 10, p.h - 25);
     lava.add(zone);
     lamps.push({ x: p.x + p.w / 2, y: p.y + 60, r: Math.max(420, p.w * 1.5) });
-    flow(scene, pool);
   }
   for (const l of level.ledges ?? []) {
     scene.add.tileSprite(l.x, l.y - 4, l.w, 34, `ledge-${cave ? look : 'cave'}`).setOrigin(0);
@@ -377,7 +380,7 @@ export function buildLevel(scene: Phaser.Scene, level: Level, opts: { withCar?: 
     new PaperNote(scene, s.x, s.y, s.text, { kind: 'taped' }).setAngle(((s.x * 7) % 5) - 2).setDepth(level.dark ? 6.5 : 0); // read it even in the dark
   }
 
-  return { solid, lava, car, hasCar, movers, critters, gems, doors, vines, springs, exit, portals, lamps, secret, look, flags, sparkles, width: W };
+  return { solid, lava, liquids, car, hasCar, movers, critters, gems, doors, vines, springs, exit, portals, lamps, secret, look, flags, sparkles, width: W };
 }
 
 /** Lava creeps sideways and heaves a little. */

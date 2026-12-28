@@ -233,13 +233,6 @@ function drawDecor(scene: Phaser.Scene) {
     for (let i = 0; i < 6; i++) { const t = i * 1.047; rc.polygon([[75, 46], [75 + Math.cos(t) * 46, 46 + Math.sin(t) * 42], [75 + Math.cos(t + 0.55) * 44, 46 + Math.sin(t + 0.55) * 40]], pen({ fill: i % 2 ? '#d07a48' : '#c4b6a8', fillStyle: 'solid', stroke: old, strokeWidth: 2 })); }
     rc.circle(75, 46, 14, pen({ fill: '#ffcf4d', fillStyle: 'solid', stroke: old, strokeWidth: 2 }));
   }, soft);
-  makeTexture(scene, 'decor-waterfall', 120, 200, (rc) => {
-    rc.rectangle(10, -20, 100, 240, pen({ fill: '#9bdcff', fillStyle: 'solid', stroke: '#4f9bdc', strokeWidth: 2.5, roughness: 0.6, bowing: 0 }));
-    for (const [x, a, b] of [[26, 10, 90], [44, 60, 180], [62, 20, 120], [80, 90, 190], [96, 30, 100], [30, 130, 185]]) rc.line(x, a, x, b, pen({ stroke: x % 4 ? '#fff' : '#6fc0f0', strokeWidth: 3.5 }));
-  });
-  makeTexture(scene, 'decor-splash', 200, 80, (rc) => {
-    clump(rc, [[46, 46, 50], [100, 40, 60], [152, 46, 50], [100, 56, 150, 34]], '#f1faff', '#6aaede', 1.8);
-  });
 }
 
 /** The hidden way in: a small leafy doorway with a soft glow. */

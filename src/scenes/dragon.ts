@@ -4,12 +4,13 @@
  * shares its hearts. Being scorched only sends you back to the flag beside it, as often as you like.
  */
 import Phaser from 'phaser';
-import { DRAGON_GATE_H, DRAGON_HEARTS, DRAGON_SIZE, FIRE, dragonAt, fireBox, touches, type DragonMood, type DragonSpec } from '../creatures';
+import { DRAGON_GATE_H, DRAGON_HEARTS, DRAGON_SIZE, dragonAt, fireBox, flamesOut, touches, type DragonMood, type DragonSpec } from '../creatures';
 import { placed } from '../level';
 import { isBop } from '../paths';
 import { GROUND_TOP } from '../physics';
 import { PaperNote } from '../art/paper';
 import { sound } from '../sound/sound';
+import { DragonFire } from './dragon-fire';
 import { FRIEND, type By, type Lively } from './lively';
 
 export type DragonEvents = {
@@ -28,7 +29,8 @@ export class Dragon {
   private lively: Lively;
   private on: DragonEvents;
   private sprite: Phaser.Physics.Arcade.Sprite;
-  private fire: Phaser.GameObjects.Image;
+  private fire: DragonFire;
+  private loveAt = 0;
   private gate?: { pic: Phaser.GameObjects.TileSprite; wall: Phaser.GameObjects.Zone };
   private hearts: Phaser.GameObjects.Image[] = [];
   private lost = new Set<number>();
@@ -44,7 +46,7 @@ export class Dragon {
     this.sprite = scene.physics.add.sprite(spec.x, GROUND_TOP + 6, this.pic('walk')).setOrigin(0.5, 1).setDepth(-0.2);
     (this.sprite.body as Phaser.Physics.Arcade.Body).setAllowGravity(false).setImmovable(true);
     this.sprite.body!.setSize(DRAGON_SIZE.w, DRAGON_SIZE.h).setOffset((this.sprite.width - DRAGON_SIZE.w) / 2, this.sprite.height - DRAGON_SIZE.h);
-    this.fire = scene.add.image(0, 0, 'dragon-fire').setDepth(1).setVisible(false);
+    this.fire = new DragonFire(scene, spec.color ?? 'green');
     new PaperNote(scene, spec.x, GROUND_TOP - 400, spec.name, { kind: 'taped' }).setDepth(-1);
     if (friendly) { this.befriend(); return; }
     this.hearts = Array.from({ length: DRAGON_HEARTS }, () => scene.add.image(0, 0, 'heart').setDepth(2));
@@ -62,6 +64,10 @@ export class Dragon {
     const s = this.sprite;
     if (this.friendly) {
       s.setFlipX(this.player.x < s.x);
+      if (t > this.loveAt) { // now it breathes hearts
+        if (this.loveAt && this.close()) this.lively.drift(s.x + (this.player.x < s.x ? -1 : 1) * 130, GROUND_TOP - 160, 'heart', 3);
+        this.loveAt = t + 5;
+      }
       return;
     }
     const now = dragonAt(this.spec, t);
@@ -76,20 +82,29 @@ export class Dragon {
     if (now.mood === 'stroll') this.dir = now.dir;
     const dizzy = this.dizzy;
     s.setPosition(now.x + (dizzy ? Math.sin(t * 40) * 4 : 0), GROUND_TOP + 6).setFlipX(this.dir < 0);
-    s.setTexture(this.pic(now.mood === 'stroll' ? (Math.floor(t * 4) % 2 ? 'walk2' : 'walk') : now.mood));
+    s.setTexture(this.pic(now.mood === 'stroll' ? (Math.floor(t * 4) % 2 ? 'walk2' : 'walk') : now.mood === 'puff' && flamesOut(now) ? 'fire' : now.mood));
     s.setScale(1, now.mood === 'puff' ? 1 + Math.sin(t * 22) * 0.015 : 1 + Math.sin(t * (now.mood === 'tired' ? 7 : 3)) * 0.012);
     placed(s);
     this.hearts.forEach((h, i) => h.setPosition(now.x + (i - 1) * 40, GROUND_TOP - 262 + Math.sin(t * 3 + i) * 3));
 
-    if (now.mood === 'puff' && Math.random() < 0.3) this.lively.puff(now.x + this.dir * 70, GROUND_TOP - 170, 1);
-    this.fire.setVisible(now.mood === 'fire');
+    this.fire.update(now, this.dir, t);
     if (now.mood === 'fire') {
       const f = fireBox(now.x, GROUND_TOP, this.dir);
-      this.fire.setPosition((f.x1 + f.x2) / 2, (f.y1 + f.y2) / 2 - 8).setFlipX(this.dir < 0)
-        .setDisplaySize(FIRE.reach + 20 + Math.sin(t * 34) * 14, FIRE.h + 30 + Math.sin(t * 27) * 12);
       const b = this.player.body as Phaser.Physics.Arcade.Body;
-      if (b.enable && touches(f, { x1: b.left, x2: b.right, y1: b.top, y2: b.bottom })) this.on.scorched();
+      if (b.enable && touches(f, { x1: b.left, x2: b.right, y1: b.top, y2: b.bottom })) {
+        const { x, y } = this.player;
+        this.on.scorched();
+        if (this.player.x !== x || this.player.y !== y) this.toasted(x, y);
+      }
     }
+  }
+
+  /** Back at the flag, sooty all over. It wears off. */
+  private toasted(x: number, y: number) {
+    this.fire.toast(x, y);
+    this.player.setTint(0x6e6266);
+    this.fire.toast(this.player.x, this.player.y - 20);
+    this.scene.time.delayedCall(1300, () => this.player.clearTint());
   }
 
   private close() { return Math.abs(this.player.x - this.sprite.x) < 700; }
@@ -139,7 +154,7 @@ export class Dragon {
 
   private befriend() {
     this.friendly = true;
-    this.fire.setVisible(false);
+    this.fire.hide();
     for (const h of this.hearts) h.destroy();
     this.sprite.setTexture(this.pic('happy')).setScale(1).setPosition(this.sprite.x, GROUND_TOP + 6);
     (this.sprite.body as Phaser.Physics.Arcade.Body).enable = false;

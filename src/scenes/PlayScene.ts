@@ -970,6 +970,7 @@ export class PlayScene extends Phaser.Scene {
     this.hurtUntil = this.time.now + 1500;
     this.hearts--;
     sound.play('lava');
+    this.built.liquids.splat(this.player.x, (this.player.body as Phaser.Physics.Arcade.Body).bottom - 8);
     this.crackHeart(this.hearts);
     if (this.hearts <= 0) {
       // out of hearts: back to the very start with all your hearts. Try again!

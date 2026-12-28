@@ -67,3 +67,14 @@ export function moverDrive(m: MoverSpec, t: number, px: number, py: number): { s
   const c = (g: number) => Math.max(-MOVER_PULL_MAX, Math.min(MOVER_PULL_MAX, g * 4));
   return { snap: false, x: at.x, y: at.y, vx: v.x + c(gx), vy: v.y + c(gy) };
 }
+
+/** Holes that are side by side make one pool: [first, how many]. */
+export function joined(cells: number[]): [number, number][] {
+  const out: [number, number][] = [];
+  for (const c of [...new Set(cells)].sort((a, b) => a - b)) {
+    const last = out[out.length - 1];
+    if (last && last[0] + last[1] === c) last[1]++;
+    else out.push([c, 1]);
+  }
+  return out;
+}

@@ -4,6 +4,7 @@ import { drawCar, drawFlame } from '../art/car';
 import { design } from '../game-config';
 import { drawHerIdeas } from '../art/her-ideas';
 import { drawJungleArt } from '../art/jungle';
+import { drawLiquids } from '../art/liquids';
 import { drawCaveArt } from '../art/caves';
 import { drawCreatureArt } from '../art/creatures';
 import { drawAdventureArt } from '../art/adventure';
@@ -34,6 +35,7 @@ export class BootScene extends Phaser.Scene {
     drawFlame(this);
     drawHerIdeas(this);
     drawJungleArt(this);
+    drawLiquids(this);
     drawCaveArt(this);
     drawCreatureArt(this);
     drawAdventureArt(this);

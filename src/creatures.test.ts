@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DRAGON, DRAGON_GATE_H, DRAGON_THING, DRAGON_HEARTS, dragonAt, EAGLE, eagleAt, fireBox, ridden, touches } from './creatures.ts';
+import { DRAGON, DRAGON_GATE_H, DRAGON_THING, DRAGON_HEARTS, dragonAt, EAGLE, eagleAt, fireBox, flameAt, flamesOut, ridden, touches } from './creatures.ts';
 import { GROUND_TOP, PHYSICS } from './physics.ts';
 import { MAX_THINGS } from './net/keys.ts';
 
@@ -64,3 +64,19 @@ test('a ride is faster and jumps further, but never over the dragon gate', () =>
 });
 
 test('a dragon’s hearts fit in the shared world', () => assert.ok(DRAGON_THING + DRAGON_HEARTS <= MAX_THINGS));
+
+test('the flames you see fill the place that burns, and are never missing while it does', () => {
+  const box = fireBox(0, 0, 1), puffs = Array.from({ length: 101 }, (_, i) => flameAt(i / 100));
+  assert.ok(puffs[0].out + puffs[0].r > 142 && puffs[0].up > 100, 'they start at its mouth');
+  for (let x = 210; x <= box.x2; x += 5) {
+    const top = Math.max(...puffs.map((p) => p.up + Math.sqrt(Math.max(0, p.r ** 2 - (p.out - x) ** 2))));
+    assert.ok(top > 60 && top < -box.y1 + 25, `at ${x} they are ${top} high`);
+  }
+  assert.ok(puffs.every((p) => p.out + p.r < box.x2 + 25));
+  for (let t = 0; t < 30; t += 0.02) {
+    const now = dragonAt(dragon, t), out = flamesOut(now);
+    if (now.mood === 'fire') assert.deepEqual(out, { from: 0, to: 1 });
+    if (now.mood === 'stroll') assert.equal(out, undefined);
+    assert.ok(now.into >= -1e-9 && now.into <= DRAGON[now.mood] + 1e-9);
+  }
+});

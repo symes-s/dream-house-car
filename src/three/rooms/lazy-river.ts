@@ -12,6 +12,7 @@ import { riverSlide } from './river-slide';
 import { STOP, dip, pace, stopping, wobble } from '../river-stop.ts';
 import { duck, underwater } from './river-dunk';
 import { glossy } from '../style';
+import { makeWater } from '../water';
 import { makeBurst, put, rand, shared } from './_lbw-util';
 
 /**
@@ -22,13 +23,13 @@ const TUBES = ['#ff5a5f', '#ffd23f', '#7bdcb5', '#b79aff', '#ff9f1c'];
 const RIM = ['#ff6fa5', '#ffd23f', '#7bdcb5', '#8ecbff'];
 const PITCH = 0.42; // how far apart the stripes on a tube are
 
-/** A flat ring or a filled shape between two edges, `u` running round it. */
-function band(out: { x: number; z: number }[], inner: { x: number; z: number }[], repeat: number): THREE.BufferGeometry {
+/** A flat ring or a filled shape between two edges, `u` running once round it. */
+function band(out: { x: number; z: number }[], inner: { x: number; z: number }[]): THREE.BufferGeometry {
   const pos: number[] = [], uv: number[] = [], idx: number[] = [], n = out.length;
   for (let i = 0; i <= n; i++) {
     const a = inner[i % n], b = out[i % n];
     pos.push(a.x, 0, a.z, b.x, 0, b.z);
-    uv.push((i / n) * repeat, 0, (i / n) * repeat, 1);
+    uv.push(i / n, 0, i / n, 1);
     if (i < n) idx.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3);
   }
   const g = new THREE.BufferGeometry();
@@ -37,36 +38,6 @@ function band(out: { x: number; z: number }[], inner: { x: number; z: number }[]
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;
-}
-
-/** Painted water: soft streaks that run along the river. */
-let waterLook: THREE.CanvasTexture | undefined;
-function streaks() {
-  if (waterLook) return waterLook;
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d')!;
-  g.fillStyle = '#35b9f1';
-  g.fillRect(0, 0, 256, 256);
-  g.lineCap = 'round';
-  let seed = 7;
-  const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 26; i++) {
-    const x = r() * 256, y = 10 + r() * 236, l = 30 + r() * 70;
-    g.strokeStyle = i % 3 ? 'rgba(255,255,255,.34)' : 'rgba(20,130,200,.35)';
-    g.lineWidth = 3 + r() * 6;
-    for (const dx of [-256, 0, 256]) {
-      g.beginPath();
-      g.moveTo(x + dx, y);
-      g.quadraticCurveTo(x + dx + l / 2, y + 9, x + dx + l, y);
-      g.stroke();
-    }
-  }
-  waterLook = new THREE.CanvasTexture(c);
-  waterLook.colorSpace = THREE.SRGBColorSpace;
-  waterLook.wrapS = waterLook.wrapT = THREE.RepeatWrapping;
-  waterLook.anisotropy = 8;
-  return waterLook;
 }
 
 /** A rubber ring with white stripes, its middle at the water. */
@@ -105,10 +76,10 @@ export const lazyRiver: Furnisher = (kit) => {
   mound(0.55, 0.12, 0.52, '#8edb72');
   kit.raised.push({ x: cx, z: river.mid, w: (RIVER.a - half) * 1.5 * river.k, d: (RIVER.b - half) * 1.5 * river.k, y: 0.68 });
 
-  const flow = streaks();
+  const wet = makeWater({ long: river.length, across: RIVER.width + 0.02, loop: true });
   const water = new THREE.Mesh(
-    band(river.edge(half + 0.02), sand, Math.round(river.length / 2.4)),
-    new THREE.MeshPhysicalMaterial({ map: flow, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.08 }),
+    band(river.edge(half + 0.02), sand),
+    wet.material,
   );
   water.userData.noShadow = true;
   put(kit, water, cx, RIVER.water, 0);
@@ -234,7 +205,7 @@ export const lazyRiver: Furnisher = (kit) => {
     kit.toast(say);
   };
   // a room two floors tall has a tower and a long slide
-  const slide = roomHeight(kit.room) > 1 ? riverSlide(kit, river, flow, {
+  const slide = roomHeight(kit.room) > 1 ? riverSlide(kit, river, {
     busy: () => busy, setBusy: (b) => { busy = b; }, land: (s) => afloat(s, 2, 'SPLASH! You landed in a tube. Float round and go again!'),
   }) : undefined;
 
@@ -266,7 +237,7 @@ export const lazyRiver: Furnisher = (kit) => {
     watchRiver();
     under(me && fall ? dip(stop) : 0, now, player, calm.on());
     const run = pace(stop);
-    flow.offset.x -= (dt * run * RIVER.speed * Math.round(river.length / 2.4)) / river.length;
+    wet.flow(dt, dt * run * RIVER.speed);
     places = apart(places.map((s) => s + RIVER.speed * run * dt), me?.s, river.length);
     const bs = boatAt(Date.now(), river.length), b = river.at(bs, BOAT.lane);
     boat.position.set(cx + b.x, RIVER.water - 0.08 + (calm.on() ? 0 : Math.sin(now / 700) * 0.012), b.z);

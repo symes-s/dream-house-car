@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Furnisher } from './kit';
 import { glossy } from '../style';
 import { cyl, loft, makeBurst, put, rand, ring, shared, sided, sphere } from './_lbw-util';
+import { makeWater } from '../water';
 
 /**
  * Waterpark: a pool, a tower with a rope ladder and a giant twisty water slide into the pool,
@@ -31,9 +32,10 @@ export const waterpark: Furnisher = (kit) => {
   const wg = new THREE.PlaneGeometry(PW, PW, 20, 20);
   wg.rotateX(-Math.PI / 2);
   const wpos = wg.attributes.position as THREE.BufferAttribute;
+  const pool = makeWater({ long: PW, across: PW, foam: 'round', opacity: 0.78 });
   const water = new THREE.Mesh(
     wg,
-    new THREE.MeshPhysicalMaterial({ color: '#25b4ff', transparent: true, opacity: 0.74, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.05 }),
+    pool.material,
   );
   put(kit, water, pcx, WATER_Y, pcz);
   // a pool ring and a duck, bobbing about
@@ -176,31 +178,10 @@ export const waterpark: Furnisher = (kit) => {
     sided('#3ec6f0'),
   ));
   // moving water on the slide
-  const flowTex = (() => {
-    const cv = document.createElement('canvas');
-    cv.width = 64; cv.height = 64;
-    const g = cv.getContext('2d');
-    if (g) {
-      g.fillStyle = '#6fd3ff';
-      g.fillRect(0, 0, 64, 64);
-      g.strokeStyle = 'rgba(255,255,255,0.85)';
-      g.lineWidth = 6;
-      g.lineCap = 'round';
-      for (const y of [12, 36, 56]) {
-        g.beginPath();
-        g.moveTo(4, y);
-        g.quadraticCurveTo(24, y + 10, 44, y - 4);
-        g.stroke();
-      }
-    }
-    const t = new THREE.CanvasTexture(cv);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    return t;
-  })();
+  const stream = makeWater({ long: curve.getLength(), across: 0.84, ripple: 0.6, opacity: 0.92, side: THREE.DoubleSide });
   const slideWater = new THREE.Mesh(
-    loft(curve, [[-0.42, 0.03], [0.42, 0.03]], 120, 0.6),
-    new THREE.MeshPhysicalMaterial({ map: flowTex, transparent: true, opacity: 0.8, roughness: 0.1, clearcoat: 1, side: THREE.DoubleSide }),
+    loft(curve, [[-0.42, 0.03], [0.42, 0.03]], 120, curve.getLength()),
+    stream.material,
   );
   slideWater.userData.noShadow = true;
   kit.group.add(slideWater);
@@ -408,7 +389,8 @@ export const waterpark: Furnisher = (kit) => {
     }
 
     // moving water on the slide
-    flowTex.offset.x -= dt * 1.4;
+    stream.flow(dt, dt * 2.2);
+    pool.flow(dt, 0);
 
     // pool waves
     agit = Math.max(0, agit - dt * 0.45);
